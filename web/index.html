@@ -90,18 +90,19 @@
     .shell { max-width: 1520px; margin: 0 auto; padding: 11px 15px 32px; }
 
     .topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 12px; background: var(--panel); border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 7px 12px; background: var(--panel); border: 1px solid var(--border);
       border-radius: 13px; margin-bottom: 10px;
     }
-    .id-row { display: flex; align-items: center; gap: 9px; }
     .live-pill {
-      padding: 4px 9px; border-radius: 99px; font: 700 10.5px/1 'JetBrains Mono', monospace;
+      padding: 4px 9px; border-radius: 99px; font: 700 10.5px/1 'JetBrains Mono', monospace; flex-shrink: 0;
       border: 1px solid rgba(52,211,153,0.45); background: rgba(52,211,153,0.14); color: var(--green); cursor: pointer;
     }
     .live-pill.replay { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.16); color: var(--amber); }
-    .id-row h1 { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; }
-    .id-row .sub { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); }
+    .top-meta { display: flex; align-items: center; gap: 7px; margin-right: auto; min-width: 0; }
+    .top-meta .sub { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meta-sep { color: var(--muted); opacity: 0.5; font: 700 11px/1 'JetBrains Mono', monospace; }
+    .spread-tag { font: 700 11px/1.2 'JetBrains Mono', monospace; color: var(--text); white-space: nowrap; flex-shrink: 0; }
     .ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
     .seg button {
@@ -193,39 +194,46 @@
         padding: 7px 7px 5px;
         display: flex; flex-direction: column; overflow: hidden;
       }
-      .topbar { padding: 6px 8px; margin-bottom: 6px; gap: 5px; flex-shrink: 0; }
-      .id-row h1 { font-size: 13.5px; }
-      .id-row .sub { font-size: 9.5px; }
+      .topbar { padding: 5px 8px; margin-bottom: 5px; gap: 4px 6px; justify-content: space-between; flex-shrink: 0; }
+      .live-pill { order: 1; padding: 3px 8px; font-size: 10px; }
+      .ctrl { order: 2; }
+      .top-meta {
+        order: 3; flex: 1 0 100%; margin-right: 0; justify-content: space-between;
+        padding-top: 3px; border-top: 1px solid var(--border);
+      }
+      .top-meta .sub { font-size: 9.5px; }
+      .spread-tag { font-size: 9.5px; }
       .seg button { padding: 4px 6px; font-size: 10px; }
       .hide-mob { display: none !important; }
 
       .main-grid { display: contents; }
-      .panel { padding: 7px 8px; border-radius: 11px; }
+      .panel { padding: 6px 7px; border-radius: 11px; }
       .phead { font-size: 9.5px; margin-bottom: 5px; }
 
       [data-msec] { display: none !important; }
-      body[data-mtab="house"] [data-msec="house"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; gap: 6px; overflow: hidden; }
+      body[data-mtab="house"] [data-msec="house"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; gap: 5px; overflow: hidden; }
       body[data-mtab="table"] [data-msec="table"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
       body[data-mtab="charts"] [data-msec="charts"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
 
+      .house-stage, .house-foot { flex-shrink: 0; }
       .mob-play-chart {
         display: flex !important; flex-direction: column; flex: 1; min-height: 110px;
-        background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 4px;
+        background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px 4px;
       }
       .mob-play-wrap { flex: 1; min-height: 0; position: relative; }
 
-      .tm-bar { margin-top: 6px; padding: 6px 8px; gap: 8px; }
+      .tm-bar { margin-top: 0; padding: 5px 8px; gap: 8px; flex-shrink: 0; }
       .tm-play { width: 28px; height: 28px; font-size: 11px; }
       .tm-lbls { font-size: 9.5px; }
       .tm-lbls strong { font-size: 10px; }
 
-      .atmo-bar { gap: 4px; margin-top: 6px; }
+      .atmo-bar { gap: 4px; margin-top: 0; }
       .atmo-cell { padding: 5px 5px; }
       .atmo-cell .k { font-size: 8.5px; }
       .atmo-cell .v { font-size: 13px; }
       .atmo-cell .s { font-size: 8.5px; }
 
-      .ins-bar { gap: 4px; margin-top: 6px; }
+      .ins-bar { gap: 4px; margin-top: 4px; }
       .ins-chip { padding: 5px 6px; }
       .ins-chip strong { font-size: 10px; }
       .ins-chip span { font-size: 8.5px; }
@@ -277,12 +285,11 @@
 
   <div class="shell" id="appShell">
     <header class="topbar">
-      <div class="id-row">
-        <button class="live-pill" id="liveBtn">● LIVE</button>
-        <div>
-          <h1 id="stationName">72 Broad Gully Road</h1>
-          <div class="sub" id="subline">Connecting...</div>
-        </div>
+      <button class="live-pill" id="liveBtn">● LIVE</button>
+      <div class="top-meta">
+        <span class="sub" id="subline">Connecting...</span>
+        <span class="meta-sep hide-mob">·</span>
+        <span id="spreadTag" class="spread-tag">Spread --</span>
       </div>
       <div class="ctrl">
         <div class="seg" id="rangeSeg"></div>
@@ -297,11 +304,7 @@
     <div class="main-grid">
       <!-- 4D HOUSE + TIME MACHINE (ZERO-SCROLL ON MOBILE) -->
       <div class="panel" data-msec="house">
-        <div>
-          <div class="phead">
-            <span id="houseHead">4D Thermal Property — Scrub Time or Click Any Table Row</span>
-            <span id="spreadTag" class="mono">Spread --</span>
-          </div>
+        <div class="house-stage">
           <svg class="house-svg" viewBox="0 0 820 418" id="houseSvg">
             <defs>
               <clipPath id="sceneClip"><rect x="0" y="0" width="820" height="418" rx="10" /></clipPath>
@@ -478,25 +481,26 @@
           </svg>
         </div>
 
+        <!-- FUSED TIME-MACHINE SCRUBBER (between house view & graphs) -->
+        <div class="tm-bar">
+          <button class="tm-play" id="tmPlayBtn" title="Play timelapse">▶</button>
+          <div class="tm-mid">
+            <div class="tm-lbls">
+              <span id="tmStart">--</span>
+              <strong id="tmNow">LIVE NOW</strong>
+              <span>LIVE</span>
+            </div>
+            <input type="range" class="tm-slider" id="tmSlider" min="0" max="100" value="100" />
+          </div>
+        </div>
+
         <!-- MOBILE LIVE PLAYHEAD MINI-CHART -->
         <div class="mob-play-chart">
-          <div class="phead" style="margin-bottom:2px;"><span>Synchronized 24h Curve</span><span style="color:var(--cyan)">Scrub Below</span></div>
+          <div class="phead" style="margin-bottom:2px;"><span id="mobChartHead">Synchronized 24h Curve</span><span style="color:var(--cyan)">Scrub Above</span></div>
           <div class="mob-play-wrap"><canvas id="mobPlayChart"></canvas></div>
         </div>
 
-        <!-- FUSED TIME-MACHINE SCRUBBER -->
-        <div>
-          <div class="tm-bar">
-            <button class="tm-play" id="tmPlayBtn" title="Play timelapse">▶</button>
-            <div class="tm-mid">
-              <div class="tm-lbls">
-                <span id="tmStart">--</span>
-                <strong id="tmNow">LIVE NOW</strong>
-                <span>LIVE</span>
-              </div>
-              <input type="range" class="tm-slider" id="tmSlider" min="0" max="100" value="100" />
-            </div>
-          </div>
+        <div class="house-foot">
           <div class="atmo-bar" id="atmoBar"></div>
           <div class="ins-bar" id="insBar"></div>
         </div>
@@ -719,7 +723,6 @@
       document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => switchMTab(b.dataset.mt));
 
       function renderAll(s) {
-        document.getElementById('stationName').textContent = s.device.name || 'GTL Weather';
         tmSlider.min = '0';
         tmSlider.max = String(Math.max(0, s.timestamps.length - 1));
         if (scrubIdx === null) tmSlider.value = tmSlider.max;
@@ -743,7 +746,7 @@
         };
 
         const lb = document.getElementById('liveBtn');
-        lb.textContent = isLive ? '● LIVE' : '↺ REPLAY (Tap LIVE)';
+        lb.textContent = isLive ? '● LIVE' : '↺ REPLAY · LIVE';
         lb.classList.toggle('replay', !isLive);
         document.getElementById('tmNow').textContent = isLive ? 'LIVE NOW' : W.formatFullTime(ts);
         const ago = s.latestReadingTs ? Math.max(0, Math.floor(Date.now() / 1000 - s.latestReadingTs)) : 0;
@@ -937,6 +940,8 @@
         const tickColor = isLight ? '#5a606c' : '#8494b0';
         const labels = s.timestamps.map(ts => W.formatShortTime(ts, s.rangeId));
 
+        const mHead = document.getElementById('mobChartHead');
+        if (mHead) mHead.textContent = `Synchronized ${s.rangeId} Curve`;
         const mEl = document.getElementById('mobPlayChart');
         if (mEl && mEl.offsetParent !== null) {
           if (mobChart) mobChart.destroy();

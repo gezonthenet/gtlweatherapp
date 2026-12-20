@@ -21,30 +21,80 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy web/ assets via FTPS
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.VENTRAIP_FTP_SERVER }}
-          username: ${{ secrets.VENTRAIP_FTP_USERNAME }}
-          password: ${{ secrets.VENTRAIP_FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./web/
-          server-dir: ./weather/
-          exclude: |
-            **/.git*
-            .ftpquota
-            .ftp-deploy*
-            api/**
-            .htaccess
+      - name: Deploy web/ and public/ via IPv4 FTPS
+        env:
+          VENTRAIP_FTP_SERVER: ${{ secrets.VENTRAIP_FTP_SERVER }}
+          VENTRAIP_FTP_USERNAME: ${{ secrets.VENTRAIP_FTP_USERNAME }}
+          VENTRAIP_FTP_PASSWORD: ${{ secrets.VENTRAIP_FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, os, pathlib, socket, ssl, time
 
-      - name: Deploy public/ PHP proxy and .htaccess via FTPS
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.VENTRAIP_FTP_SERVER }}
-          username: ${{ secrets.VENTRAIP_FTP_USERNAME }}
-          password: ${{ secrets.VENTRAIP_FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./public/
-          server-dir: ./weather/
-          dangerous-clean-slate: false
-          state-name: .ftp-deploy-public-state.json
+          # Force IPv4 so GitHub runners never hit Node/IPv6 happy-eyeballs timeouts to Sydney
+          _orig_getaddrinfo = socket.getaddrinfo
+          def _ipv4_only(host, port, family=0, type=0, proto=0, flags=0):
+              return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+          socket.getaddrinfo = _ipv4_only
+
+          class ReusedFTP_TLS(ftplib.FTP_TLS):
+              def ntransfercmd(self, cmd, rest=None):
+                  conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+                  if self._prot_p:
+                      conn = self.context.wrap_socket(
+                          conn, server_hostname=self.host, session=self.sock.session
+                      )
+                  return conn, size
+
+          host = os.environ["VENTRAIP_FTP_SERVER"].strip()
+          user = os.environ["VENTRAIP_FTP_USERNAME"].strip()
+          pw = os.environ["VENTRAIP_FTP_PASSWORD"].strip()
+          remote_root = "/weather"
+          local_dirs = [pathlib.Path("web"), pathlib.Path("public")]
+
+          def ensure_dir(ftps, remote_dir):
+              parts = [p for p in remote_dir.split("/") if p]
+              cur = ""
+              for part in parts:
+                  cur += "/" + part
+                  try:
+                      ftps.mkd(cur)
+                  except ftplib.error_perm:
+                      pass
+
+          def upload_all():
+              ctx = ssl.create_default_context()
+              ftps = ReusedFTP_TLS(context=ctx)
+              ftps.connect(host, 21, timeout=30)
+              ftps.login(user, pw)
+              ftps.prot_p()
+              ensure_dir(ftps, remote_root)
+              uploaded = 0
+              for base in local_dirs:
+                  if not base.exists():
+                      continue
+                  for path in sorted(base.rglob("*")):
+                      if not path.is_file():
+                          continue
+                      rel = path.relative_to(base).as_posix()
+                      target = f"{remote_root}/{rel}"
+                      parent = target.rsplit("/", 1)[0]
+                      ensure_dir(ftps, parent)
+                      with path.open("rb") as fh:
+                          ftps.storbinary(f"STOR {target}", fh)
+                      print(f"Uploaded {path.as_posix()} -> {target}")
+                      uploaded += 1
+              ftps.quit()
+              print(f"Deploy complete: {uploaded} files uploaded to {remote_root}/")
+
+          last_err = None
+          for attempt in range(1, 5):
+              try:
+                  upload_all()
+                  break
+              except Exception as exc:
+                  last_err = exc
+                  print(f"Attempt {attempt}/4 failed: {exc}")
+                  if attempt == 4:
+                      raise
+                  time.sleep(5 * attempt)
+          PY

@@ -56,6 +56,14 @@
     return +n.toFixed(1);
   }
 
+  function convertRainToMm(val, unit) {
+    const n = toNum(val);
+    if (n === null) return null;
+    const u = String(unit || '').toLowerCase();
+    if (u.includes('in')) return +(n * 25.4).toFixed(2);
+    return +n.toFixed(2);
+  }
+
   function degToCompass(deg) {
     const n = toNum(deg);
     if (n === null) return '--';
@@ -306,12 +314,99 @@
         return { unit, values };
       };
 
+      const rainGrp = hist?.rainfall ? 'rainfall' : (hist?.rainfall_piezo ? 'rainfall_piezo' : 'rainfall');
+      const rainDailyRaw = extractSeries(rainGrp, 'daily', convertRainToMm);
+      const rainRateRaw = extractSeries(rainGrp, 'rain_rate', convertRainToMm);
+      const rainHourlyRaw = extractSeries(rainGrp, 'hourly', convertRainToMm);
+      const rainWeeklyRaw = extractSeries(rainGrp, 'weekly', convertRainToMm);
+      const rainMonthlyRaw = extractSeries(rainGrp, 'monthly', convertRainToMm);
+      const rainYearlyRaw = extractSeries(rainGrp, 'yearly', convertRainToMm);
+
+      const hasPos = (arr) => arr.some(v => v !== null && v > 0);
+      const dayKeyOf = (tsSec) => {
+        const d = new Date(tsSec * 1000);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+
+      const rainStepVals = new Array(timestamps.length).fill(0);
+      const rainDailyVals = new Array(timestamps.length).fill(0);
+      const useDailyRaw = hasPos(rainDailyRaw.values);
+
+      if (useDailyRaw) {
+        let prevDay = null, prevVal = null;
+        for (let i = 0; i < timestamps.length; i++) {
+          const v = rainDailyRaw.values[i];
+          const dk = dayKeyOf(timestamps[i]);
+          if (v === null) {
+            rainDailyVals[i] = prevDay === dk && prevVal !== null ? prevVal : 0;
+            continue;
+          }
+          rainDailyVals[i] = v;
+          if (prevVal === null) {
+            rainStepVals[i] = (this.rangeId === '6h' || this.rangeId === '24h') ? 0 : v;
+          } else if (dk !== prevDay) {
+            rainStepVals[i] = v;
+          } else {
+            rainStepVals[i] = v >= prevVal ? +(v - prevVal).toFixed(2) : v;
+          }
+          prevDay = dk;
+          prevVal = v;
+        }
+      } else {
+        // Fallback for long-range cycles (1m/3m/1y) if daily is omitted by Ecowitt: derive from yearly/monthly/weekly/hourly/rate
+        const cumSrc = hasPos(rainYearlyRaw.values)
+          ? rainYearlyRaw.values
+          : (hasPos(rainMonthlyRaw.values)
+            ? rainMonthlyRaw.values
+            : (hasPos(rainWeeklyRaw.values) ? rainWeeklyRaw.values : null));
+        if (cumSrc) {
+          let prevVal = null, curDay = null, dayAcc = 0;
+          for (let i = 0; i < timestamps.length; i++) {
+            const v = cumSrc[i];
+            const dk = dayKeyOf(timestamps[i]);
+            if (dk !== curDay) { curDay = dk; dayAcc = 0; }
+            if (v !== null && prevVal !== null) {
+              const delta = v >= prevVal ? +(v - prevVal).toFixed(2) : v;
+              // Guard against artificial rollover jumps > 300mm in one step
+              const clean = delta <= 300 ? delta : 0;
+              rainStepVals[i] = clean;
+              dayAcc = +(dayAcc + clean).toFixed(2);
+            }
+            if (v !== null) prevVal = v;
+            rainDailyVals[i] = dayAcc;
+          }
+        } else if (hasPos(rainHourlyRaw.values)) {
+          let curDay = null, dayAcc = 0;
+          for (let i = 0; i < timestamps.length; i++) {
+            const dk = dayKeyOf(timestamps[i]);
+            if (dk !== curDay) { curDay = dk; dayAcc = 0; }
+            const v = rainHourlyRaw.values[i] ?? 0;
+            rainStepVals[i] = v;
+            dayAcc = +(dayAcc + v).toFixed(2);
+            rainDailyVals[i] = dayAcc;
+          }
+        } else if (hasPos(rainRateRaw.values)) {
+          let curDay = null, dayAcc = 0;
+          for (let i = 0; i < timestamps.length; i++) {
+            const dk = dayKeyOf(timestamps[i]);
+            if (dk !== curDay) { curDay = dk; dayAcc = 0; }
+            const dtH = i > 0 ? Math.min(4, Math.max(0.05, (timestamps[i] - timestamps[i - 1]) / 3600)) : 0.083;
+            const est = +((rainRateRaw.values[i] ?? 0) * dtH).toFixed(2);
+            rainStepVals[i] = est;
+            dayAcc = +(dayAcc + est).toFixed(2);
+            rainDailyVals[i] = dayAcc;
+          }
+        }
+      }
+
       const series = {
         zones: {},
         solar: extractSeries('solar_and_uvi', 'solar'),
         uvi: extractSeries('solar_and_uvi', 'uvi'),
-        rainDaily: extractSeries('rainfall', 'daily'),
-        rainRate: extractSeries('rainfall', 'rain_rate'),
+        rainDaily: { unit: 'mm', values: rainDailyVals },
+        rainStep: { unit: 'mm', values: rainStepVals },
+        rainRate: rainRateRaw,
+        rainYearly: rainYearlyRaw,
         windSpeed: extractSeries('wind', 'wind_speed', convertWindToKmh),
         windGust: extractSeries('wind', 'wind_gust', convertWindToKmh),
         windDir: extractSeries('wind', 'wind_direction'),
@@ -424,15 +519,100 @@
         }
       }
 
-      const rtRain = rt?.rainfall || {};
+      const rtRain = rt?.rainfall || rt?.rainfall_piezo || {};
       const rain = {
-        rate: toNum(rtRain?.rain_rate?.value) ?? 0,
-        daily: toNum(rtRain?.daily?.value) ?? 0,
-        event: toNum(rtRain?.event?.value) ?? 0,
-        hour: toNum(rtRain?.['1_hour']?.value) ?? 0,
-        weekly: toNum(rtRain?.weekly?.value) ?? 0,
-        monthly: toNum(rtRain?.monthly?.value) ?? 0,
-        yearly: toNum(rtRain?.yearly?.value) ?? 0,
+        rate: convertRainToMm(rtRain?.rain_rate?.value, rtRain?.rain_rate?.unit) ?? 0,
+        daily: convertRainToMm(rtRain?.daily?.value, rtRain?.daily?.unit) ?? 0,
+        event: convertRainToMm(rtRain?.event?.value, rtRain?.event?.unit) ?? 0,
+        hour: convertRainToMm(rtRain?.['1_hour']?.value, rtRain?.['1_hour']?.unit) ?? 0,
+        weekly: convertRainToMm(rtRain?.weekly?.value, rtRain?.weekly?.unit) ?? 0,
+        monthly: convertRainToMm(rtRain?.monthly?.value, rtRain?.monthly?.unit) ?? 0,
+        yearly: convertRainToMm(rtRain?.yearly?.value, rtRain?.yearly?.unit) ?? 0,
+      };
+
+      // Build daily rainfall buckets & joyful Rain Summary for the active window
+      const todayKey = dayKeyOf(nowSec);
+      const dayMap = new Map();
+      for (let i = 0; i < timestamps.length; i++) {
+        const ts = timestamps[i];
+        const dk = dayKeyOf(ts);
+        let entry = dayMap.get(dk);
+        if (!entry) {
+          const d = new Date(ts * 1000);
+          entry = {
+            dateKey: dk,
+            label: d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }),
+            shortLabel: d.toLocaleDateString([], { day: 'numeric', month: 'short' }),
+            weekday: d.toLocaleDateString([], { weekday: 'short' }),
+            ts,
+            peakIdx: i,
+            peakScore: -1,
+            mm: 0,
+            stepSum: 0,
+            maxRate: 0,
+            isToday: dk === todayKey,
+          };
+          dayMap.set(dk, entry);
+        }
+        const dailyV = rainDailyVals[i] ?? 0;
+        const stepV = rainStepVals[i] ?? 0;
+        const rateV = rainRateRaw.values[i] ?? 0;
+        if (dailyV > entry.mm) entry.mm = dailyV;
+        entry.stepSum = +(entry.stepSum + stepV).toFixed(2);
+        if (rateV > entry.maxRate) entry.maxRate = rateV;
+        const score = rateV * 10 + stepV * 5 + (dailyV > 0 ? 0.01 : 0);
+        if (score > entry.peakScore) {
+          entry.peakScore = score;
+          entry.peakIdx = i;
+          entry.ts = ts;
+        }
+      }
+      const dailyTotals = Array.from(dayMap.values()).map(d => {
+        const mm = useDailyRaw ? d.mm : Math.max(d.mm, d.stepSum);
+        const finalMm = d.isToday ? Math.max(mm, rain.daily) : mm;
+        return { ...d, mm: +finalMm.toFixed(1) };
+      });
+      const stepWindowSum = +rainStepVals.reduce((a, b) => a + (b || 0), 0).toFixed(1);
+      const dailyWindowSum = +dailyTotals.reduce((a, d) => a + d.mm, 0).toFixed(1);
+      const windowTotal = (this.rangeId === '6h' || this.rangeId === '24h')
+        ? +Math.max(stepWindowSum, this.rangeId === '24h' ? rain.daily : rain.hour).toFixed(1)
+        : dailyWindowSum;
+      const wetDaysList = dailyTotals.filter(d => d.mm >= 0.2);
+      const rainyDays = wetDaysList.length;
+      const wettestDay = wetDaysList.length
+        ? wetDaysList.reduce((best, d) => (d.mm > best.mm ? d : best), wetDaysList[0])
+        : null;
+      const lastRainDay = wetDaysList.length ? wetDaysList[wetDaysList.length - 1] : null;
+      let lastRainDaysAgo = null;
+      if (lastRainDay) {
+        const [y, m, da] = lastRainDay.dateKey.split('-').map(Number);
+        const [ty, tm, tda] = todayKey.split('-').map(Number);
+        lastRainDaysAgo = Math.max(0, Math.round((new Date(ty, tm - 1, tda) - new Date(y, m - 1, da)) / 86400000));
+      }
+      const roofLitres = Math.round(windowTotal * 220); // ~220m² combined house + shed + office roofs
+      const wateringCans = Math.round(roofLitres / 9);
+      const melbYearPct = Math.round((rain.yearly / 650) * 100);
+      let mood;
+      if (rain.rate >= 12) mood = { icon: '🌊', title: 'Bucket-Tipping Deluge!', sub: `${rain.rate.toFixed(1)} mm/h right now` };
+      else if (rain.rate >= 4) mood = { icon: '⛈', title: 'Proper Melbourne Downpour!', sub: `${rain.rate.toFixed(1)} mm/h right now` };
+      else if (rain.rate >= 1) mood = { icon: '🌧', title: 'Cozy Rain Falling', sub: `${rain.rate.toFixed(1)} mm/h right now` };
+      else if (rain.rate > 0.1) mood = { icon: '🌦', title: 'Soft Mist & Drizzle', sub: `${rain.rate.toFixed(1)} mm/h right now` };
+      else if (rain.daily >= 0.2) mood = { icon: '💧', title: 'Fresh Rain Today!', sub: `${rain.daily.toFixed(1)} mm collected today` };
+      else if (windowTotal >= 25) mood = { icon: '🌿', title: 'Lush & Rainy Stretch', sub: `${windowTotal.toFixed(1)} mm across ${rainyDays} wet day${rainyDays === 1 ? '' : 's'}` };
+      else if (windowTotal >= 0.2) mood = { icon: '☔', title: `${windowTotal.toFixed(1)} mm in ${this.rangeId}`, sub: lastRainDaysAgo === 0 ? 'Rained earlier today' : (lastRainDaysAgo === 1 ? 'Last rain yesterday' : `Last rain ${lastRainDaysAgo}d ago`) };
+      else mood = { icon: '☁️', title: 'Waiting for Rain Clouds', sub: `0.0 mm in ${this.rangeId} · ${rain.yearly.toFixed(0)} mm this year` };
+
+      const rainSummary = {
+        windowTotal,
+        dailyTotals,
+        rainyDays,
+        wettestDay,
+        lastRainDay,
+        lastRainDaysAgo,
+        roofLitres,
+        wateringCans,
+        melbYearPct,
+        mood,
       };
 
       // Atmosphere mood (for Live Sky Engine)
@@ -514,6 +694,7 @@
           rain,
         },
         skyMode,
+        rainSummary,
         insights: { coolChange, woodshop, dampWatch, hottest, coolest, spread },
         rawHistory: hist,
         rawRealtime: rt,
@@ -544,6 +725,7 @@
       const pressure = this.state.series.pressure.values[i] ?? null;
       const rainDaily = this.state.series.rainDaily.values[i] ?? 0;
       const rainRate = this.state.series.rainRate.values[i] ?? 0;
+      const rainStep = this.state.series.rainStep?.values?.[i] ?? 0;
       return {
         index: i,
         ts,
@@ -553,7 +735,7 @@
           wind: { speed: windSpeed, gust: windGust, dir: windDir, compass: degToCompass(windDir) },
           solar: { value: solar, uvi, uvMeta: uvInfo(uvi) },
           pressure: { value: pressure },
-          rain: { daily: rainDaily, rate: rainRate },
+          rain: { daily: rainDaily, rate: rainRate, step: rainStep },
         },
       };
     }

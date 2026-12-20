@@ -128,7 +128,10 @@
     .room-group:hover { filter: brightness(1.08); }
     .room-group.selected .room-outline { stroke: #22d3ee; stroke-width: 3; }
     .rain-line { stroke-dasharray: 8 10; animation: rainFall 0.65s linear infinite; }
-    @keyframes rainFall { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
+    .rain-line.fast { stroke-dasharray: 10 12; animation-duration: 0.48s; }
+    .rain-ripple { transform-box: fill-box; transform-origin: center; animation: ripplePop 1.1s ease-out infinite; }
+    @keyframes rainFall { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+    @keyframes ripplePop { 0% { opacity: 0.9; transform: scale(0.35); } 100% { opacity: 0; transform: scale(1.7); } }
 
     .tm-bar {
       display: flex; align-items: center; gap: 10px;
@@ -148,10 +151,91 @@
     input[type="range"].tm-slider { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 0; }
 
     .atmo-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-    .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; }
-    .atmo-cell .k { font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; }
-    .atmo-cell .v { font: 700 16px/1.15 'JetBrains Mono', monospace; margin-top: 2px; }
-    .atmo-cell .s { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+    .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; position: relative; overflow: hidden; }
+    .atmo-cell .k { font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; position: relative; z-index: 1; }
+    .atmo-cell .v { font: 700 16px/1.15 'JetBrains Mono', monospace; margin-top: 2px; position: relative; z-index: 1; }
+    .atmo-cell .s { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; position: relative; z-index: 1; }
+    .atmo-cell.rain-cell { cursor: pointer; border-color: rgba(14,165,233,0.42); transition: transform 0.12s, border-color 0.15s; }
+    .atmo-cell.rain-cell:hover { border-color: #0284c7; transform: translateY(-1px); }
+    .atmo-cell.rain-cell .rain-fill {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(14,165,233,0.22), rgba(2,132,199,0.32));
+      transition: height 0.5s ease;
+    }
+    .atmo-cell.rain-cell.pouring { border-color: #0284c7; box-shadow: 0 0 0 1px rgba(14,165,233,0.35); }
+    .rain-pill-btn {
+      border: 1px solid rgba(14,165,233,0.42); background: rgba(14,165,233,0.14); color: var(--cyan);
+      border-radius: 99px; padding: 2px 7px; font: 700 9.5px/1.2 'JetBrains Mono', monospace;
+      cursor: pointer; text-transform: none; letter-spacing: 0.02em;
+    }
+    .rain-pill-btn:hover { background: var(--cyan); color: #ffffff; }
+
+    /* ===== RAIN JOURNAL & ANIMATED LIQUID GAUGE MODAL ===== */
+    #rainModal {
+      display: none; position: fixed; inset: 0; z-index: 180;
+      background: rgba(5, 10, 22, 0.62); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    #rainModal.open { display: flex; }
+    .rain-sheet {
+      width: 100%; max-width: 500px; max-height: 88dvh; overflow: auto;
+      background: var(--panel); border: 1px solid rgba(14,165,233,0.4);
+      border-radius: 18px; padding: 14px 15px 15px;
+      box-shadow: 0 20px 50px rgba(2, 132, 199, 0.22);
+    }
+    .rain-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .rain-head h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+    .rain-head .rsub { font: 11px/1.3 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+    .rain-close {
+      border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+      width: 30px; height: 30px; border-radius: 9px; font-size: 14px; cursor: pointer; flex-shrink: 0;
+    }
+    .rain-hero { display: grid; grid-template-columns: 116px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .gauge-box {
+      background: linear-gradient(180deg, rgba(14,165,233,0.09), rgba(2,132,199,0.16));
+      border: 1px solid rgba(14,165,233,0.3); border-radius: 14px; padding: 8px 6px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .gauge-wave { animation: waveSlide 2.6s linear infinite; }
+    @keyframes waveSlide { from { transform: translateX(0); } to { transform: translateX(-44px); } }
+    .rain-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .rfact { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; }
+    .rfact .k { font: 700 9px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; }
+    .rfact .v { font: 800 15px/1.2 'JetBrains Mono', monospace; margin-top: 3px; color: var(--text); }
+    .rfact .s { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+    .rfact.wide { grid-column: 1 / -1; }
+    .rfact.wet-btn {
+      cursor: pointer; border-color: rgba(14,165,233,0.45);
+      background: linear-gradient(90deg, rgba(14,165,233,0.16), rgba(56,189,248,0.08));
+    }
+    .rfact.wet-btn:hover { border-color: #0284c7; }
+    .rain-strip-wrap {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; margin-bottom: 11px;
+    }
+    .rain-strip-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+    }
+    .rain-bars {
+      display: flex; align-items: flex-end; gap: 3px; height: 92px; overflow-x: auto; padding-bottom: 2px;
+    }
+    .rbar-col {
+      flex: 1 0 18px; min-width: 18px; max-width: 34px; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+      cursor: pointer; border-radius: 6px; padding: 2px 1px; transition: background 0.12s;
+    }
+    .rbar-col:hover { background: rgba(14,165,233,0.14); }
+    .rbar-mm { font: 700 8.5px/1 'JetBrains Mono', monospace; color: var(--cyan); min-height: 9px; }
+    .rbar-track { width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+    .rbar-fill {
+      width: 72%; min-height: 3px; border-radius: 4px 4px 2px 2px;
+      background: rgba(148,163,184,0.28); transition: height 0.35s ease;
+    }
+    .rbar-col.wet .rbar-fill { background: linear-gradient(180deg, #38bdf8, #0284c7); box-shadow: 0 2px 8px rgba(2,132,199,0.32); }
+    .rbar-lbl { font: 600 8px/1 'JetBrains Mono', monospace; color: var(--muted); white-space: nowrap; }
+    .rain-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+    .rain-actions .btn { flex: 1; text-align: center; padding: 8px 10px; font-size: 11px; }
+    .rain-actions .btn.active-rain { background: #0284c7; color: #ffffff; border-color: #0284c7; }
 
     .ins-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
     .ins-chip { background: var(--panel2); border-left: 3px solid var(--muted); border-radius: 9px; padding: 7px 9px; font-size: 11px; min-width: 0; overflow: hidden; }
@@ -369,15 +453,26 @@
                 <circle cx="0" cy="0" r="15" fill="url(#sunOrbG)" stroke="rgba(255,255,255,0.75)" stroke-width="1.2" id="sunCore" />
               </g>
 
-              <!-- Live Animated Rain Layer (visible when rain_rate > 0.1 mm/h) -->
-              <g id="svgRain" opacity="0" stroke="#bae6fd" stroke-width="1.7" stroke-linecap="round" style="transition: opacity 0.35s;">
-                <line class="rain-line" x1="210" y1="24" x2="190" y2="174" />
-                <line class="rain-line" x1="295" y1="14" x2="275" y2="164" style="animation-delay:.15s" />
-                <line class="rain-line" x1="380" y1="22" x2="360" y2="172" style="animation-delay:.3s" />
-                <line class="rain-line" x1="470" y1="16" x2="450" y2="166" style="animation-delay:.45s" />
-                <line class="rain-line" x1="560" y1="26" x2="540" y2="176" style="animation-delay:.2s" />
-                <line class="rain-line" x1="650" y1="18" x2="630" y2="168" style="animation-delay:.35s" />
-                <line class="rain-line" x1="740" y1="24" x2="720" y2="174" style="animation-delay:.5s" />
+              <!-- Live / Replay / Preview Animated Rain Layer -->
+              <g id="svgRain" opacity="0" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" style="transition: opacity 0.35s;">
+                <line class="rain-line" x1="88" y1="26" x2="66" y2="210" style="animation-delay:.05s" />
+                <line class="rain-line fast" x1="158" y1="18" x2="136" y2="200" style="animation-delay:.25s" />
+                <line class="rain-line" x1="226" y1="22" x2="202" y2="178" />
+                <line class="rain-line fast" x1="298" y1="12" x2="274" y2="168" style="animation-delay:.14s" />
+                <line class="rain-line" x1="376" y1="20" x2="352" y2="152" style="animation-delay:.32s" />
+                <line class="rain-line fast" x1="454" y1="14" x2="430" y2="164" style="animation-delay:.46s" />
+                <line class="rain-line" x1="536" y1="24" x2="512" y2="288" style="animation-delay:.18s" />
+                <line class="rain-line fast" x1="612" y1="16" x2="588" y2="164" style="animation-delay:.38s" />
+                <line class="rain-line" x1="686" y1="20" x2="662" y2="150" style="animation-delay:.09s" />
+                <line class="rain-line fast" x1="762" y1="18" x2="738" y2="176" style="animation-delay:.28s" />
+                <line class="rain-line" x1="806" y1="30" x2="786" y2="286" style="animation-delay:.42s" />
+                <g fill="none" stroke="#bae6fd" stroke-width="1.4">
+                  <ellipse class="rain-ripple" cx="168" cy="295" rx="9" ry="2.6" />
+                  <ellipse class="rain-ripple" cx="534" cy="295" rx="10" ry="2.8" style="animation-delay:.35s" />
+                  <ellipse class="rain-ripple" cx="800" cy="295" rx="8" ry="2.4" style="animation-delay:.7s" />
+                  <ellipse class="rain-ripple" cx="352" cy="105" rx="7" ry="2.1" style="animation-delay:.2s" />
+                  <ellipse class="rain-ripple" cx="672" cy="129" rx="7" ry="2.1" style="animation-delay:.55s" />
+                </g>
               </g>
 
               <!-- Ground & Subterranean Strata -->
@@ -481,7 +576,7 @@
 
         <!-- MOBILE LIVE PLAYHEAD MINI-CHART -->
         <div class="mob-play-chart">
-          <div class="phead" style="margin-bottom:2px;"><span id="mobChartHead">Synchronized 24h Curve</span><span style="color:var(--cyan)">Scrub Above</span></div>
+          <div class="phead" style="margin-bottom:2px;"><span id="mobChartHead">Synchronized 24h Curve</span><button class="rain-pill-btn" id="mobRainBadge" type="button">💧 Rain</button></div>
           <div class="mob-play-wrap"><canvas id="mobPlayChart"></canvas></div>
         </div>
 
@@ -518,19 +613,25 @@
     <!-- BOTTOM: SYNCHRONIZED PLAYHEAD CHART -->
     <div class="panel" data-msec="charts">
       <div class="phead">
-        <span id="chartTitle">All Zones — Temperature (°C) · Click chart to time-travel</span>
+        <span id="chartTitle">All Zones — Temp (°C) + Rain (mm) · Click to time-travel</span>
         <div style="display:flex; gap:6px; align-items:center;">
           <button class="btn" id="resetFocus" style="display:none; padding:4px 8px;">Show All</button>
           <div class="seg">
             <button class="active" data-cm="temp">Temp</button>
             <button data-cm="hum">RH %</button>
-            <button data-cm="atmo">Sun/Rain</button>
-            <button data-cm="wind">Wind/hPa</button>
+            <button data-cm="rain">💧 Rain</button>
+            <button data-cm="atmo">Solar</button>
+            <button data-cm="wind">Wind</button>
           </div>
         </div>
       </div>
       <div class="chart-box"><canvas id="mainChart"></canvas></div>
     </div>
+  </div>
+
+  <!-- RAIN JOURNAL & ANIMATED LIQUID GAUGE MODAL -->
+  <div id="rainModal" role="dialog" aria-modal="true" aria-label="Rain Journal">
+    <div class="rain-sheet" id="rainSheet"></div>
   </div>
 
   <nav class="mobile-nav">
@@ -539,7 +640,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261220a"></script>
+  <script src="weather-engine.js?v=20261220b"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -579,6 +680,7 @@
       let chartMode = 'temp';
       let stepMins = 60;
       let colMode = 'temp';
+      let rainPreview = false;
       let chart = null;
       let mobChart = null;
 
@@ -586,12 +688,20 @@
         id: 'playhead',
         afterDraw(ch) {
           if (scrubIdx === null) return;
+          let targetIdx = scrubIdx;
+          if (ch.$dailyDays && engine.state?.timestamps?.[scrubIdx]) {
+            const d = new Date(engine.state.timestamps[scrubIdx] * 1000);
+            const pad2 = n => String(n).padStart(2, '0');
+            const dk = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+            targetIdx = ch.$dailyDays.findIndex(x => x.dateKey === dk);
+            if (targetIdx < 0) return;
+          }
           const meta = ch.getDatasetMeta(0);
-          if (!meta?.data?.[scrubIdx]) return;
-          const x = meta.data[scrubIdx].x;
+          if (!meta?.data?.[targetIdx]) return;
+          const x = meta.data[targetIdx].x;
           const { top, bottom } = ch.chartArea;
           const c = ch.ctx;
-          c.save(); c.strokeStyle = '#22d3ee'; c.lineWidth = 2; c.setLineDash([4, 3]);
+          c.save(); c.strokeStyle = '#0284c7'; c.lineWidth = 2; c.setLineDash([4, 3]);
           c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
         }
       };
@@ -737,6 +847,168 @@
       }
       setInterval(updateLivePill, 1000);
 
+      function jumpToIndex(idx, goHouse = true) {
+        const s = engine.state; if (!s) return;
+        stopPlay();
+        rainPreview = false;
+        const clamped = Math.max(0, Math.min(s.timestamps.length - 1, idx));
+        scrubIdx = clamped >= s.timestamps.length - 1 ? null : clamped;
+        tmSlider.value = String(clamped);
+        renderSnapshot();
+        highlightActiveTableRow();
+        if (chart) chart.draw();
+        if (mobChart) mobChart.draw();
+        if (goHouse && window.innerWidth <= 720) switchMTab('house');
+      }
+
+      const rainModal = document.getElementById('rainModal');
+      function closeRainModal() { rainModal.classList.remove('open'); }
+      function openRainModal() {
+        renderRainModal();
+        rainModal.classList.add('open');
+      }
+      rainModal.onclick = (e) => { if (e.target === rainModal) closeRainModal(); };
+      document.getElementById('mobRainBadge').onclick = openRainModal;
+
+      function renderRainModal() {
+        const s = engine.state; if (!s) return;
+        const rs = s.rainSummary || { windowTotal: 0, dailyTotals: [], rainyDays: 0, wettestDay: null, lastRainDay: null, lastRainDaysAgo: null, roofLitres: 0, wateringCans: 0, melbYearPct: 0, mood: { icon: '💧', title: 'Rain Journal', sub: '' } };
+        const rain = s.instruments.rain;
+        const scaleMax = rs.windowTotal > 50 ? Math.ceil(rs.windowTotal / 25) * 25 : (rs.windowTotal > 15 ? 50 : 20);
+        const fillRatio = Math.min(1, rs.windowTotal / scaleMax);
+        const waterH = Math.max(rs.windowTotal > 0 ? 10 : 0, Math.round(fillRatio * 96));
+        const waterY = 110 - waterH;
+
+        const days = rs.dailyTotals || [];
+        const maxDayMm = Math.max(1, ...days.map(d => d.mm));
+        const barsHtml = days.length ? days.map(d => {
+          const pct = d.mm > 0 ? Math.max(10, Math.round((d.mm / maxDayMm) * 100)) : 4;
+          const wetCls = d.mm >= 0.2 ? 'wet' : '';
+          const mmLbl = d.mm >= 0.2 ? (d.mm >= 10 ? Math.round(d.mm) : d.mm.toFixed(1)) : '';
+          const lbl = days.length <= 8 ? d.weekday : d.shortLabel.split(' ')[0];
+          return `<div class="rbar-col ${wetCls}" data-ridx="${d.peakIdx}" title="${d.label}: ${d.mm.toFixed(1)} mm (click to visit)">
+            <div class="rbar-mm">${mmLbl}</div>
+            <div class="rbar-track"><div class="rbar-fill" style="height:${pct}%"></div></div>
+            <div class="rbar-lbl">${lbl}</div>
+          </div>`;
+        }).join('') : '<div style="font:11px JetBrains Mono;color:var(--muted);padding:12px;">No daily points in range</div>';
+
+        const lastTxt = rs.lastRainDay
+          ? (rs.lastRainDaysAgo === 0 ? `Today (${rs.lastRainDay.mm}mm)` : (rs.lastRainDaysAgo === 1 ? `Yesterday (${rs.lastRainDay.mm}mm)` : `${rs.lastRainDaysAgo}d ago (${rs.lastRainDay.mm}mm)`))
+          : `None in ${s.rangeId}`;
+
+        const wettestHtml = rs.wettestDay
+          ? `<div class="rfact wide wet-btn" id="visitWettestBtn">
+              <div class="k">🏆 Wettest Day in ${s.rangeId} · Tap to Time-Travel</div>
+              <div class="v" style="color:var(--cyan)">${rs.wettestDay.label} · ${rs.wettestDay.mm.toFixed(1)} mm →</div>
+              <div class="s">Jump the 4D House straight into this rainstorm</div>
+            </div>`
+          : `<div class="rfact wide">
+              <div class="k">Rain Rhythm (${s.rangeId})</div>
+              <div class="v">Dry Spell · 0.0 mm</div>
+              <div class="s">Try switching to 1m or 3m, or tap Make It Rain below!</div>
+            </div>`;
+
+        document.getElementById('rainSheet').innerHTML = `
+          <div class="rain-head">
+            <div>
+              <h2>${rs.mood.icon} ${rs.mood.title}</h2>
+              <div class="rsub">${rs.mood.sub}</div>
+            </div>
+            <button class="rain-close" id="closeRainBtn" title="Close">✕</button>
+          </div>
+
+          <div class="rain-hero">
+            <div class="gauge-box">
+              <svg width="88" height="122" viewBox="0 0 88 122">
+                <defs>
+                  <clipPath id="gaugeClip"><rect x="20" y="14" width="48" height="96" rx="12" /></clipPath>
+                  <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8" />
+                    <stop offset="100%" stop-color="#0284c7" />
+                  </linearGradient>
+                </defs>
+                <rect x="20" y="14" width="48" height="96" rx="12" fill="rgba(148,163,184,0.14)" stroke="rgba(14,165,233,0.45)" stroke-width="1.8" />
+                <g clip-path="url(#gaugeClip)">
+                  <g class="gauge-wave">
+                    <path d="M0,${waterY} Q11,${waterY - 4} 22,${waterY} T44,${waterY} T66,${waterY} T88,${waterY} T110,${waterY} T132,${waterY} L132,114 L0,114 Z" fill="url(#waterGrad)" opacity="0.9" />
+                  </g>
+                  ${waterH > 14 ? `<circle cx="34" cy="${waterY + 12}" r="2.2" fill="rgba(255,255,255,0.55)" /><circle cx="52" cy="${waterY + 20}" r="1.6" fill="rgba(255,255,255,0.45)" />` : ''}
+                </g>
+                <line x1="20" y1="38" x2="29" y2="38" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                <line x1="20" y1="62" x2="32" y2="62" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                <line x1="20" y1="86" x2="29" y2="86" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                <text x="44" y="64" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="13" font-weight="800">${rs.windowTotal.toFixed(1)}</text>
+                <text x="44" y="76" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9" font-weight="700">mm / ${s.rangeId}</text>
+              </svg>
+              <div style="font:700 9px/1 'JetBrains Mono',monospace;color:var(--muted);margin-top:2px;">SCALE 0–${scaleMax}mm</div>
+            </div>
+
+            <div class="rain-facts">
+              <div class="rfact">
+                <div class="k">Roof Catch (${s.rangeId})</div>
+                <div class="v">${rs.roofLitres.toLocaleString()} L</div>
+                <div class="s">~${rs.wateringCans.toLocaleString()} watering cans</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Year Total</div>
+                <div class="v">${rain.yearly.toFixed(0)} mm</div>
+                <div class="s">${rs.melbYearPct}% of Melb avg</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Rainy Days</div>
+                <div class="v">${rs.rainyDays} / ${Math.max(1, days.length)}</div>
+                <div class="s">Wk ${rain.weekly.toFixed(1)} · Mo ${rain.monthly.toFixed(1)}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Last Rain</div>
+                <div class="v" style="font-size:12px;">${lastTxt}</div>
+                <div class="s">Today ${rain.daily.toFixed(1)} mm</div>
+              </div>
+              ${wettestHtml}
+            </div>
+          </div>
+
+          <div class="rain-strip-wrap">
+            <div class="rain-strip-head">
+              <span>Daily Rain (${s.rangeId})</span>
+              <span style="color:var(--cyan)">Tap any day to Time-Travel</span>
+            </div>
+            <div class="rain-bars">${barsHtml}</div>
+          </div>
+
+          <div class="rain-actions">
+            <button class="btn ${rainPreview ? 'active-rain' : ''}" id="toggleRainPreviewBtn">${rainPreview ? '☀ Stop Rain Preview' : '🌧 Make It Rain on House'}</button>
+            <button class="btn" id="openRainChartBtn">📊 Full Rain Chart</button>
+          </div>
+        `;
+
+        document.getElementById('closeRainBtn').onclick = closeRainModal;
+        const visitBtn = document.getElementById('visitWettestBtn');
+        if (visitBtn && rs.wettestDay) {
+          visitBtn.onclick = () => { closeRainModal(); jumpToIndex(rs.wettestDay.peakIdx, true); };
+        }
+        document.querySelectorAll('#rainSheet .rbar-col').forEach(col => {
+          col.onclick = () => { closeRainModal(); jumpToIndex(Number(col.dataset.ridx), true); };
+        });
+        document.getElementById('toggleRainPreviewBtn').onclick = () => {
+          rainPreview = !rainPreview;
+          renderSnapshot();
+          if (rainPreview) closeRainModal(); else renderRainModal();
+        };
+        document.getElementById('openRainChartBtn').onclick = () => {
+          closeRainModal();
+          chartMode = 'rain';
+          document.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('active', x.dataset.cm === 'rain'));
+          if (window.innerWidth <= 720) {
+            switchMTab('charts');
+          } else {
+            renderChart(s);
+            document.querySelector('[data-msec="charts"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        };
+      }
+
       function renderSnapshot() {
         const s = engine.state; if (!s) return;
         const isLive = scrubIdx === null;
@@ -755,21 +1027,22 @@
 
         const solVal = inst.solar.value ?? 0;
         const rainRate = inst.rain.rate ?? 0;
+        const rainStep = inst.rain.step ?? 0;
         const sun = W.getSolarPosition(ts || Math.floor(Date.now() / 1000));
         const isSunUp = sun.isSunUp || solVal >= 12;
         const isTwilight = !isSunUp && sun.elev > -6;
         const isNight = !isSunUp && !isTwilight;
         const isGolden = isSunUp && sun.elev <= 14;
         const isShadedDay = isSunUp && !isGolden && sun.clearSkySolar > 150 && solVal < sun.clearSkySolar * 0.4;
-        const isRaining = rainRate > 0.1;
+        const isRaining = rainRate > 0.1 || (!isLive && rainStep >= 0.2) || rainPreview;
 
         document.getElementById('svgStars').setAttribute('opacity', isRaining ? '0' : (isNight ? '0.92' : (isTwilight ? '0.35' : '0')));
-        document.getElementById('svgRain').setAttribute('opacity', isRaining ? '0.88' : '0');
+        document.getElementById('svgRain').setAttribute('opacity', isRaining ? '0.92' : '0');
 
         const cloudEl = document.getElementById('svgClouds');
         if (isRaining) {
           cloudEl.setAttribute('fill', '#cbd5e1');
-          cloudEl.setAttribute('opacity', isNight ? '0.28' : '0.62');
+          cloudEl.setAttribute('opacity', isNight ? '0.32' : '0.68');
         } else if (isNight) {
           cloudEl.setAttribute('opacity', '0');
         } else if (isTwilight) {
@@ -822,10 +1095,10 @@
         const [sx, sy] = arcPt(sun.dayFrac);
         const sunGroup = document.getElementById('sunGroup');
         sunGroup.setAttribute('transform', `translate(${sx.toFixed(1)}, ${sy.toFixed(1)})`);
-        sunGroup.setAttribute('opacity', isSunUp ? (isRaining ? '0.68' : '1') : '0');
+        sunGroup.setAttribute('opacity', isSunUp ? (isRaining ? '0.55' : '1') : '0');
         const haloOpacity = isSunUp ? Math.max(0.55, Math.min(1, solVal / 450 + 0.45)) : 0;
         document.getElementById('sunHalo').setAttribute('opacity', haloOpacity.toFixed(2));
-        document.getElementById('sunCorona').setAttribute('opacity', isSunUp ? (isRaining ? '0.18' : '0.36') : '0');
+        document.getElementById('sunCorona').setAttribute('opacity', isSunUp ? (isRaining ? '0.16' : '0.36') : '0');
 
         const [mx, my] = arcPt(sun.nightFrac);
         const moonGroup = document.getElementById('moonGroup');
@@ -833,12 +1106,23 @@
         moonGroup.setAttribute('opacity', !isSunUp ? (isRaining ? '0.35' : (isTwilight ? '0.55' : '0.95')) : '0');
 
         const solarEl = document.getElementById('svgSolar');
-        solarEl.textContent = isNight
-          ? `☽ Night · 0 W/m²`
-          : (isTwilight
-            ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m²`
-            : `☀ ${Math.round(solVal)} W/m² · UV ${inst.solar.uvi ?? '--'}`);
-        solarEl.setAttribute('fill', isSunUp ? '#fef08a' : '#e0f2fe');
+        if (rainRate > 0.1) {
+          solarEl.textContent = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W`;
+          solarEl.setAttribute('fill', '#7dd3fc');
+        } else if (!isLive && rainStep >= 0.2) {
+          solarEl.textContent = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W`;
+          solarEl.setAttribute('fill', '#7dd3fc');
+        } else if (rainPreview) {
+          solarEl.textContent = `🌧 Rain Preview · ${Math.round(solVal)} W`;
+          solarEl.setAttribute('fill', '#7dd3fc');
+        } else {
+          solarEl.textContent = isNight
+            ? `☽ Night · 0 W/m²`
+            : (isTwilight
+              ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m²`
+              : `☀ ${Math.round(solVal)} W/m² · UV ${inst.solar.uvi ?? '--'}`);
+          solarEl.setAttribute('fill', isSunUp ? '#fef08a' : '#e0f2fe');
+        }
 
         const windEl = document.getElementById('svgWind');
         windEl.textContent = `WIND ${inst.wind.speed ?? '--'} km/h (G ${inst.wind.gust ?? '--'}) · ${inst.wind.compass} ${inst.wind.dir ?? '--'}°`;
@@ -869,12 +1153,28 @@
           if (z.id === 'temp_and_humidity_ch1') document.getElementById('txt-shed-emc').textContent = `Timber EMC ${z.emc ?? '--'}%`;
         });
 
+        const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0 };
+        const isMultiDay = s.rangeId !== '6h' && s.rangeId !== '24h';
+        const showWindowRain = isLive && isMultiDay;
+        const rainTitle = showWindowRain ? `Rain ${s.rangeId} 💧` : (rainRate > 0.1 ? 'Raining 🌧' : 'Rain 💧');
+        const rainVal = showWindowRain ? rs.windowTotal : (inst.rain.daily ?? 0);
+        const rainSub = showWindowRain
+          ? `${rs.rainyDays}d wet · Yr ${s.instruments.rain.yearly.toFixed(0)}`
+          : (rainRate > 0.1 ? `${rainRate.toFixed(1)}mm/h · Tap` : `Yr ${s.instruments.rain.yearly.toFixed(0)}mm · Tap`);
+        const rainFillPct = rainVal > 0 ? Math.min(82, Math.max(16, Math.round((rainVal / (showWindowRain ? 45 : 15)) * 80))) : 0;
+
         document.getElementById('atmoBar').innerHTML = `
           <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
           <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
           <div class="atmo-cell"><div class="k">Baro ${s.instruments.pressure.trend}</div><div class="v">${inst.pressure.value ?? '--'}</div><div class="s">hPa</div></div>
-          <div class="atmo-cell"><div class="k">Rain</div><div class="v">${(inst.rain.daily ?? 0).toFixed(1)}<span style="font-size:10px;color:var(--muted)">mm</span></div><div class="s">Yr ${s.instruments.rain.yearly.toFixed(0)}mm</div></div>
+          <div class="atmo-cell rain-cell ${isRaining ? 'pouring' : ''}" id="rainTileBtn" title="Open Rain Journal & Gauge">
+            <div class="rain-fill" style="height:${rainFillPct}%"></div>
+            <div class="k">${rainTitle}</div>
+            <div class="v">${rainVal.toFixed(1)}<span style="font-size:10px;color:var(--muted)">mm</span></div>
+            <div class="s">${rainSub}</div>
+          </div>
         `;
+        document.getElementById('rainTileBtn').onclick = openRainModal;
 
         const liv = zones.find(z => z.id === 'indoor');
         const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
@@ -935,22 +1235,49 @@
         const gridColor = isLight ? 'rgba(20,22,26,0.08)' : 'rgba(148,163,184,0.09)';
         const tickColor = isLight ? '#5a606c' : '#8494b0';
         const labels = s.timestamps.map(ts => W.formatShortTime(ts, s.rangeId));
+        const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0, dailyTotals: [] };
+        const rainStepVals = s.series.rainStep?.values || [];
+        const rainDailyVals = s.series.rainDaily?.values || [];
+        const maxRainStep = Math.max(0, ...rainStepVals.filter(v => v !== null));
+        const maxRainDaily = Math.max(0, ...rainDailyVals.filter(v => v !== null));
+        const overlayRain = maxRainStep > 0 ? rainStepVals : rainDailyVals;
+        const maxOverlayRain = Math.max(maxRainStep, maxRainDaily);
 
         const mHead = document.getElementById('mobChartHead');
         if (mHead) mHead.textContent = `Synchronized ${s.rangeId} Curve`;
+        const mBadge = document.getElementById('mobRainBadge');
+        if (mBadge) {
+          mBadge.textContent = rs.windowTotal >= 0.1
+            ? `💧 ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays}d ▸`
+            : `💧 Rain Log ▸`;
+        }
         const mEl = document.getElementById('mobPlayChart');
         if (mEl && mEl.offsetParent !== null) {
           if (mobChart) mobChart.destroy();
           const keyIds = ['outdoor', 'temp_and_humidity_ch2', 'indoor', 'temp_and_humidity_ch1', 'temp_and_humidity_ch3'];
+          const mDatasets = s.zones.filter(z => keyIds.includes(z.id)).map(z => ({
+            type: 'line',
+            label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
+            borderWidth: z.id === 'outdoor' ? 2.4 : 1.5, pointRadius: 0, tension: 0.35, spanGaps: true, order: 1
+          }));
+          if (maxOverlayRain > 0) {
+            mDatasets.push({
+              type: 'bar',
+              label: 'Rain',
+              data: overlayRain,
+              backgroundColor: 'rgba(14,165,233,0.44)',
+              borderColor: 'rgba(2,132,199,0.75)',
+              borderWidth: 1,
+              borderRadius: 2,
+              barPercentage: 1.0,
+              categoryPercentage: 0.95,
+              yAxisID: 'yRain',
+              order: 10,
+            });
+          }
           mobChart = new Chart(mEl, {
             type: 'line',
-            data: {
-              labels,
-              datasets: s.zones.filter(z => keyIds.includes(z.id)).map(z => ({
-                label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
-                borderWidth: z.id === 'outdoor' ? 2.4 : 1.5, pointRadius: 0, tension: 0.35, spanGaps: true
-              }))
-            },
+            data: { labels, datasets: mDatasets },
             plugins: [playheadPlugin],
             options: {
               responsive: true, maintainAspectRatio: false, animation: false,
@@ -958,6 +1285,13 @@
               scales: {
                 x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 9 } } },
                 y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 4, font: { size: 9 } } },
+                ...(maxOverlayRain > 0 ? {
+                  yRain: {
+                    position: 'left', beginAtZero: true, suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
+                    grid: { display: false },
+                    ticks: { color: '#0284c7', maxTicksLimit: 3, font: { size: 8.5 }, callback: v => `${v}mm` }
+                  }
+                } : {})
               }
             }
           });
@@ -966,23 +1300,96 @@
         const el = document.getElementById('mainChart');
         if (!el || el.offsetParent === null) return;
         const zones = focusRoom ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor') : s.zones;
-        let datasets = [], yTitle = '°C', extra = {};
+        const titleEl = document.getElementById('chartTitle');
+        let chartLabels = labels;
+        let datasets = [], yTitle = '°C', extra = {}, dailyDaysMeta = null;
+
         if (chartMode === 'temp') {
-          datasets = zones.map(z => ({ label: z.name, data: s.series.zones[z.id].temp, borderColor: z.color, borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.8 : 1.7, pointRadius: 0, tension: 0.3, spanGaps: true }));
+          if (titleEl) titleEl.textContent = maxOverlayRain > 0
+            ? `All Zones — Temp (°C) + Rain (${rs.windowTotal.toFixed(1)}mm) · Click to time-travel`
+            : 'All Zones — Temperature (°C) · Click chart to time-travel';
+          datasets = zones.map(z => ({
+            type: 'line', label: z.name, data: s.series.zones[z.id].temp, borderColor: z.color,
+            borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.8 : 1.7, pointRadius: 0, tension: 0.3, spanGaps: true, order: 1
+          }));
+          if (maxOverlayRain > 0) {
+            datasets.push({
+              type: 'bar', label: 'Rain (mm)', data: overlayRain,
+              backgroundColor: 'rgba(14,165,233,0.36)', borderColor: 'rgba(2,132,199,0.72)', borderWidth: 1,
+              borderRadius: 2, barPercentage: 1.0, categoryPercentage: 0.95, yAxisID: 'yRain', order: 10
+            });
+            extra = {
+              yRain: {
+                position: 'left', beginAtZero: true, suggestedMax: Math.max(2, maxOverlayRain * 1.6),
+                grid: { display: false }, ticks: { color: '#0284c7' },
+                title: { display: true, text: 'Rain mm', color: '#0284c7' }
+              }
+            };
+          }
         } else if (chartMode === 'hum') {
+          if (titleEl) titleEl.textContent = 'All Zones — Relative Humidity (%) · Click to time-travel';
           yTitle = 'RH %';
           datasets = zones.map(z => ({ label: z.name, data: s.series.zones[z.id].humidity, borderColor: z.color, borderWidth: 1.8, pointRadius: 0, tension: 0.3, spanGaps: true }));
+        } else if (chartMode === 'rain') {
+          const isMultiDay = s.rangeId !== '6h' && s.rangeId !== '24h' && (rs.dailyTotals?.length || 0) >= 2;
+          if (titleEl) titleEl.textContent = `💧 Rainfall (${s.rangeId}: ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays} wet day${rs.rainyDays === 1 ? '' : 's'}) · Click bar to time-travel`;
+          yTitle = 'mm';
+          if (isMultiDay) {
+            dailyDaysMeta = rs.dailyTotals;
+            chartLabels = rs.dailyTotals.map(d => d.shortLabel);
+            let running = 0;
+            const cumVals = rs.dailyTotals.map(d => +(running += d.mm).toFixed(1));
+            datasets = [
+              {
+                type: 'bar', label: 'Daily Rain (mm)', data: rs.dailyTotals.map(d => d.mm),
+                backgroundColor: 'rgba(14,165,233,0.68)', hoverBackgroundColor: '#0284c7',
+                borderColor: '#0284c7', borderWidth: 1, borderRadius: 5, yAxisID: 'y', order: 2
+              },
+              {
+                type: 'line', label: `Cumulative ${s.rangeId} (mm)`, data: cumVals,
+                borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.10)', fill: true,
+                borderWidth: 2, borderDash: [5, 4], pointRadius: 2, tension: 0.25, yAxisID: 'yCum', order: 1
+              }
+            ];
+            extra = {
+              yCum: {
+                position: 'left', beginAtZero: true, grid: { display: false },
+                ticks: { color: '#0f766e' }, title: { display: true, text: 'Cumulative mm', color: '#0f766e' }
+              }
+            };
+          } else {
+            datasets = [
+              {
+                type: 'bar', label: 'Rain Rate (mm/h)', data: s.series.rainRate.values,
+                backgroundColor: 'rgba(14,165,233,0.55)', borderColor: '#0284c7', borderWidth: 1,
+                borderRadius: 3, yAxisID: 'yRate', order: 2
+              },
+              {
+                type: 'line', label: 'Daily Total (mm)', data: s.series.rainDaily.values,
+                borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.18)', fill: true,
+                borderWidth: 2.2, pointRadius: 0, tension: 0.25, yAxisID: 'y', order: 1
+              }
+            ];
+            extra = {
+              yRate: {
+                position: 'left', beginAtZero: true, grid: { display: false },
+                ticks: { color: '#0284c7' }, title: { display: true, text: 'mm/h', color: '#0284c7' }
+              }
+            };
+          }
         } else if (chartMode === 'atmo') {
-          yTitle = 'Rain mm';
+          if (titleEl) titleEl.textContent = 'Solar Radiation (W/m²) & UV Index · Click to time-travel';
+          yTitle = 'W/m²';
           datasets = [
-            { label: 'Solar W/m²', data: s.series.solar.values, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.2)', fill: true, borderWidth: 1.5, pointRadius: 0, yAxisID: 'yL', spanGaps: true },
-            { label: 'Rain mm', data: s.series.rainDaily.values, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.3)', fill: true, borderWidth: 1.5, pointRadius: 0, yAxisID: 'y', spanGaps: true },
+            { label: 'Solar W/m²', data: s.series.solar.values, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.2)', fill: true, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y', spanGaps: true },
+            { label: 'UV Index', data: s.series.uvi.values, borderColor: '#e11d48', borderWidth: 1.8, pointRadius: 0, yAxisID: 'yU', spanGaps: true },
           ];
-          extra = { yL: { position: 'left', min: 0, suggestedMax: 1200, grid: { display: false }, ticks: { color: '#f59e0b' } } };
+          extra = { yU: { position: 'left', min: 0, suggestedMax: 12, grid: { display: false }, ticks: { color: '#e11d48' }, title: { display: true, text: 'UV', color: '#e11d48' } } };
         } else {
+          if (titleEl) titleEl.textContent = 'Wind Gust (km/h) & Barometric Pressure (hPa) · Click to time-travel';
           yTitle = 'km/h';
           datasets = [
-            { label: 'Gust km/h', data: s.series.windGust.values, borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.16)', fill: true, borderWidth: 2, pointRadius: 0, yAxisID: 'y', spanGaps: true },
+            { label: 'Gust km/h', data: s.series.windGust.values, borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.16)', fill: true, borderWidth: 2, pointRadius: 0, yAxisID: 'y', spanGaps: true },
             { label: 'Pressure hPa', data: s.series.pressure.values, borderColor: '#a855f7', borderWidth: 2, pointRadius: 0, yAxisID: 'yP', spanGaps: true },
           ];
           extra = { yP: { position: 'left', grid: { display: false }, ticks: { color: '#a855f7' } } };
@@ -990,27 +1397,27 @@
         if (chart) chart.destroy();
         chart = new Chart(el, {
           type: 'line',
-          data: { labels, datasets },
+          data: { labels: chartLabels, datasets },
           plugins: [playheadPlugin],
           options: {
             responsive: true, maintainAspectRatio: false, animation: false,
             interaction: { mode: 'index', intersect: false },
             onClick: (_, els) => {
               if (els.length) {
-                stopPlay();
-                scrubIdx = els[0].index;
-                tmSlider.value = String(scrubIdx);
-                renderSnapshot(); highlightActiveTableRow(); chart.draw(); if (mobChart) mobChart.draw();
+                const rawIdx = els[0].index;
+                const targetIdx = dailyDaysMeta ? (dailyDaysMeta[rawIdx]?.peakIdx ?? 0) : rawIdx;
+                jumpToIndex(targetIdx, false);
               }
             },
             plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, font: { family: 'JetBrains Mono', size: 10.5 } } } },
             scales: {
               x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 10, maxRotation: 0 } },
-              y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: yTitle, color: tickColor } },
+              y: { position: 'right', beginAtZero: chartMode === 'rain' || chartMode === 'atmo', grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: yTitle, color: tickColor } },
               ...extra,
             }
           }
         });
+        chart.$dailyDays = dailyDaysMeta;
       }
 
       engine.onStatus(({ message }) => { document.getElementById('loaderMsg').textContent = message; });

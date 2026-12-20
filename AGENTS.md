@@ -30,5 +30,6 @@ Always preserve this exact property layout in the 4D Thermal Cutaway SVG:
 
 ## Deployment
 
-- Merging or pushing to `master` automatically deploys `web/` and `public/` to `https://www.gtlwoodworking.com.au/weather/` via `.github/workflows/deploy.yml` (FTPS via `deploy@gtlwoodworking.com.au` into `./weather/`).
+- **Direct-push preference:** When Gerard requests a tweak (including from mobile via Antigravity Remote), commit and push directly to `master` — no Pull Request is required.
+- Pushing to `master` automatically deploys `web/` and `public/` to `https://www.gtlwoodworking.com.au/weather/` via `.github/workflows/deploy.yml` (IPv4-only Python FTPS via `deploy@gtlwoodworking.com.au` into `/weather/`).
 - From WSL on Gerard's PC, `npm run deploy` (`bash deploy/deploy.sh`) also deploys directly over SSH/rsync.

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#050811" />
+  <meta name="theme-color" content="#ece7dc" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="GTL Weather" />
   <title>GTL Weather — 72 Broad Gully Rd</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -38,6 +38,9 @@
       --text: #14161a;
       --muted: #5a606c;
       --cyan: #0284c7;
+      --amber: #d97706;
+      --green: #059669;
+      --rose: #e11d48;
     }
     * { box-sizing: border-box; }
     body {
@@ -144,7 +147,7 @@
     .tm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
     .tm-lbls { display: flex; justify-content: space-between; font: 600 10.5px/1 'JetBrains Mono', monospace; color: var(--muted); }
     .tm-lbls strong { color: var(--cyan); font-size: 11px; }
-    input[type="range"].tm-slider { width: 100%; accent-color: #22d3ee; cursor: pointer; margin: 0; }
+    input[type="range"].tm-slider { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 0; }
 
     .atmo-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
     .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; }
@@ -284,8 +287,8 @@
       <div class="ctrl">
         <div class="seg" id="rangeSeg"></div>
         <div class="seg hide-mob">
-          <button class="active" data-th="dark">Dark</button>
-          <button data-th="light">Paper</button>
+          <button data-th="dark">Dark</button>
+          <button class="active" data-th="light">Paper</button>
         </div>
         <button class="btn hide-mob" id="shareBtn" title="Copy private share link">↗ Share</button>
       </div>
@@ -561,6 +564,8 @@
       document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
         document.querySelectorAll('[data-th]').forEach(x => x.classList.remove('active')); b.classList.add('active');
         document.documentElement.setAttribute('data-theme', b.dataset.th);
+        const tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute('content', b.dataset.th === 'light' ? '#ece7dc' : '#050811');
         if (engine.state) renderChart(engine.state);
       });
 

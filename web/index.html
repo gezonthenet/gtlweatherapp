@@ -9,7 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="GTL Weather" />
-  <title>GTL Weather — 72 Broad Gully Rd</title>
+  <title>GTL Weather</title>
+  <meta name="description" content="Personal Weather Station Dashboard" />
+  <meta property="og:title" content="GTL Weather" />
+  <meta property="og:description" content="Personal Weather Station Dashboard" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -387,7 +390,7 @@
       </svg>
     </div>
     <div class="ld-lbl">GTL Weather · 4D Station</div>
-    <div class="ld-msg" id="loaderMsg">Connecting to 72 Broad Gully Rd...</div>
+    <div class="ld-msg" id="loaderMsg">Connecting to weather station...</div>
   </div>
 
   <div class="shell" id="appShell">
@@ -666,7 +669,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261220c"></script>
+  <script src="weather-engine.js?v=20261220d"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';

@@ -149,7 +149,7 @@
   }
 
   /**
-   * Astronomical solar position for 72 Broad Gully Rd, Diamond Creek (-37.673, 145.158).
+   * Astronomical solar position for local weather station coordinates (-37.673, 145.158).
    * Pure UTC math so sunrise/sunset, elevation, and arc position are exact year-round.
    */
   function getSolarPosition(tsSec, lat = -37.673, lon = 145.158) {
@@ -243,7 +243,7 @@
     }
 
     async _discoverStation() {
-      this.emitStatus('connect', 'Connecting to 72 Broad Gully Rd...', 18);
+      this.emitStatus('connect', 'Connecting to weather station...', 18);
       const listResp = await this.apiCall({ endpoint: 'list' });
       const list = listResp?.data?.list || [];
       if (!list.length) throw new Error('No weather stations found');

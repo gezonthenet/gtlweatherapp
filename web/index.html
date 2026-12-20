@@ -237,6 +237,33 @@
     .rain-actions { display: flex; gap: 7px; flex-wrap: wrap; }
     .rain-actions .btn { flex: 1; text-align: center; padding: 8px 10px; font-size: 11px; }
     .rain-actions .btn.active-rain { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+    .rain-loader {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 11px 12px; margin-bottom: 11px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(14,165,233,0.16), rgba(56,189,248,0.08));
+      border: 1px solid rgba(14,165,233,0.45);
+    }
+    .rain-loader-row { display: flex; align-items: center; gap: 10px; font: 700 12px/1.3 'JetBrains Mono', monospace; color: var(--cyan); }
+    .rain-drops { display: inline-flex; align-items: center; gap: 3px; height: 22px; flex-shrink: 0; }
+    .rain-drops i {
+      display: block; width: 6px; height: 10px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+      background: linear-gradient(180deg, #7dd3fc, #0284c7);
+      animation: dropBounce 0.85s ease-in-out infinite;
+    }
+    .rain-drops i:nth-child(2) { animation-delay: 0.16s; }
+    .rain-drops i:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes dropBounce {
+      0%, 100% { transform: translateY(-4px) scale(0.85); opacity: 0.45; }
+      50% { transform: translateY(5px) scale(1.1); opacity: 1; }
+    }
+    .rain-progress { height: 4px; border-radius: 99px; background: rgba(14,165,233,0.2); overflow: hidden; }
+    .rain-progress-bar {
+      width: 42%; height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #38bdf8, #0284c7, #38bdf8);
+      animation: rainSlide 1.1s ease-in-out infinite;
+    }
+    @keyframes rainSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+    .rain-body.is-loading { opacity: 0.32; pointer-events: none; transition: opacity 0.2s; }
 
     .ins-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
     .ins-chip { background: var(--panel2); border-left: 3px solid var(--muted); border-radius: 9px; padding: 7px 9px; font-size: 11px; min-width: 0; overflow: hidden; }
@@ -268,9 +295,10 @@
       .tbl-wrap { height: 320px; }
     }
 
-    /* ===== ZERO-SCROLL MOBILE 4D POCKET HOUSE ===== */
+    /* ===== ZERO-SCROLL MOBILE 4D POCKET HOUSE (WITH NATIVE PULL-TO-REFRESH) ===== */
     @media (max-width: 720px) {
-      html, body { height: 100dvh; overflow: hidden; }
+      html { height: 100dvh; overscroll-behavior-y: auto; }
+      body { min-height: 0; height: 100dvh; overscroll-behavior-y: auto; }
       .shell {
         height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px));
         padding: 6px 7px 5px;
@@ -984,82 +1012,95 @@
           `<button class="${s.rangeId === rid ? 'active' : ''}" data-rrid="${rid}">${rid}</button>`
         ).join('');
 
+        const loaderHtml = loadingMsg ? `
+          <div class="rain-loader" role="status" aria-live="polite">
+            <div class="rain-loader-row">
+              <span class="rain-drops" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>${loadingMsg}</span>
+            </div>
+            <div class="rain-progress"><div class="rain-progress-bar"></div></div>
+          </div>` : '';
+
         document.getElementById('rainSheet').innerHTML = `
           <div class="rain-head">
             <div>
               <h2>${rs.mood.icon} ${rs.mood.title}</h2>
-              <div class="rsub">${loadingMsg || rs.mood.sub}</div>
+              <div class="rsub">${rs.mood.sub}</div>
             </div>
             <button class="rain-close" id="closeRainBtn" title="Close">✕</button>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-            <span style="font:700 10px/1 'JetBrains Mono',monospace;color:var(--muted);text-transform:uppercase;">Rain Window</span>
-            <div class="seg" id="rainRangeSeg">${rainRanges}</div>
-          </div>
+          ${loaderHtml}
 
-          <div class="rain-hero">
-            <div class="gauge-box">
-              <svg width="88" height="122" viewBox="0 0 88 122">
-                <defs>
-                  <clipPath id="gaugeClip"><rect x="20" y="14" width="48" height="96" rx="12" /></clipPath>
-                  <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#38bdf8" />
-                    <stop offset="100%" stop-color="#0284c7" />
-                  </linearGradient>
-                </defs>
-                <rect x="20" y="14" width="48" height="96" rx="12" fill="rgba(148,163,184,0.14)" stroke="rgba(14,165,233,0.45)" stroke-width="1.8" />
-                <g clip-path="url(#gaugeClip)">
-                  <g class="gauge-wave">
-                    <path d="M0,${waterY} Q11,${waterY - 4} 22,${waterY} T44,${waterY} T66,${waterY} T88,${waterY} T110,${waterY} T132,${waterY} L132,114 L0,114 Z" fill="url(#waterGrad)" opacity="0.9" />
+          <div class="rain-body ${loadingMsg ? 'is-loading' : ''}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+              <span style="font:700 10px/1 'JetBrains Mono',monospace;color:var(--muted);text-transform:uppercase;">Rain Window</span>
+              <div class="seg" id="rainRangeSeg">${rainRanges}</div>
+            </div>
+
+            <div class="rain-hero">
+              <div class="gauge-box">
+                <svg width="88" height="122" viewBox="0 0 88 122">
+                  <defs>
+                    <clipPath id="gaugeClip"><rect x="20" y="14" width="48" height="96" rx="12" /></clipPath>
+                    <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#38bdf8" />
+                      <stop offset="100%" stop-color="#0284c7" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="20" y="14" width="48" height="96" rx="12" fill="rgba(148,163,184,0.14)" stroke="rgba(14,165,233,0.45)" stroke-width="1.8" />
+                  <g clip-path="url(#gaugeClip)">
+                    <g class="gauge-wave">
+                      <path d="M0,${waterY} Q11,${waterY - 4} 22,${waterY} T44,${waterY} T66,${waterY} T88,${waterY} T110,${waterY} T132,${waterY} L132,114 L0,114 Z" fill="url(#waterGrad)" opacity="0.9" />
+                    </g>
+                    ${waterH > 14 ? `<circle cx="34" cy="${waterY + 12}" r="2.2" fill="rgba(255,255,255,0.55)" /><circle cx="52" cy="${waterY + 20}" r="1.6" fill="rgba(255,255,255,0.45)" />` : ''}
                   </g>
-                  ${waterH > 14 ? `<circle cx="34" cy="${waterY + 12}" r="2.2" fill="rgba(255,255,255,0.55)" /><circle cx="52" cy="${waterY + 20}" r="1.6" fill="rgba(255,255,255,0.45)" />` : ''}
-                </g>
-                <line x1="20" y1="38" x2="29" y2="38" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
-                <line x1="20" y1="62" x2="32" y2="62" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
-                <line x1="20" y1="86" x2="29" y2="86" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
-                <text x="44" y="64" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="13" font-weight="800">${rs.windowTotal.toFixed(1)}</text>
-                <text x="44" y="76" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9" font-weight="700">mm / ${s.rangeId}</text>
-              </svg>
-              <div style="font:700 9px/1 'JetBrains Mono',monospace;color:var(--muted);margin-top:2px;">SCALE 0–${scaleMax}mm</div>
+                  <line x1="20" y1="38" x2="29" y2="38" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                  <line x1="20" y1="62" x2="32" y2="62" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                  <line x1="20" y1="86" x2="29" y2="86" stroke="rgba(148,163,184,0.65)" stroke-width="1" />
+                  <text x="44" y="64" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="13" font-weight="800">${rs.windowTotal.toFixed(1)}</text>
+                  <text x="44" y="76" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9" font-weight="700">mm / ${s.rangeId}</text>
+                </svg>
+                <div style="font:700 9px/1 'JetBrains Mono',monospace;color:var(--muted);margin-top:2px;">SCALE 0–${scaleMax}mm</div>
+              </div>
+
+              <div class="rain-facts">
+                <div class="rfact">
+                  <div class="k">Roof Catch (${s.rangeId})</div>
+                  <div class="v">${rs.roofLitres.toLocaleString()} L</div>
+                  <div class="s">~${rs.wateringCans.toLocaleString()} watering cans</div>
+                </div>
+                <div class="rfact">
+                  <div class="k">Year Total</div>
+                  <div class="v">${rain.yearly.toFixed(0)} mm</div>
+                  <div class="s">${rs.melbYearPct}% of Melb avg</div>
+                </div>
+                <div class="rfact">
+                  <div class="k">Rainy Days</div>
+                  <div class="v">${rs.rainyDays} / ${Math.max(1, days.length)}</div>
+                  <div class="s">Wk ${rain.weekly.toFixed(1)} · Mo ${rain.monthly.toFixed(1)}</div>
+                </div>
+                <div class="rfact">
+                  <div class="k">Last Rain</div>
+                  <div class="v" style="font-size:12px;">${lastTxt}</div>
+                  <div class="s">Today ${rain.daily.toFixed(1)} mm</div>
+                </div>
+                ${wettestHtml}
+              </div>
             </div>
 
-            <div class="rain-facts">
-              <div class="rfact">
-                <div class="k">Roof Catch (${s.rangeId})</div>
-                <div class="v">${rs.roofLitres.toLocaleString()} L</div>
-                <div class="s">~${rs.wateringCans.toLocaleString()} watering cans</div>
+            <div class="rain-strip-wrap">
+              <div class="rain-strip-head">
+                <span>${stripTitle}</span>
+                <span style="color:var(--cyan)">Tap any bar to Time-Travel</span>
               </div>
-              <div class="rfact">
-                <div class="k">Year Total</div>
-                <div class="v">${rain.yearly.toFixed(0)} mm</div>
-                <div class="s">${rs.melbYearPct}% of Melb avg</div>
-              </div>
-              <div class="rfact">
-                <div class="k">Rainy Days</div>
-                <div class="v">${rs.rainyDays} / ${Math.max(1, days.length)}</div>
-                <div class="s">Wk ${rain.weekly.toFixed(1)} · Mo ${rain.monthly.toFixed(1)}</div>
-              </div>
-              <div class="rfact">
-                <div class="k">Last Rain</div>
-                <div class="v" style="font-size:12px;">${lastTxt}</div>
-                <div class="s">Today ${rain.daily.toFixed(1)} mm</div>
-              </div>
-              ${wettestHtml}
+              <div class="rain-bars" id="rainBarsScroll">${barsHtml}</div>
             </div>
-          </div>
 
-          <div class="rain-strip-wrap">
-            <div class="rain-strip-head">
-              <span>${stripTitle}</span>
-              <span style="color:var(--cyan)">Tap any bar to Time-Travel</span>
+            <div class="rain-actions">
+              <button class="btn ${rainPreview ? 'active-rain' : ''}" id="toggleRainPreviewBtn">${rainPreview ? '☀ Stop Rain Preview' : '🌧 Make It Rain on House'}</button>
+              <button class="btn" id="openRainChartBtn">📊 Full Rain Chart</button>
             </div>
-            <div class="rain-bars" id="rainBarsScroll">${barsHtml}</div>
-          </div>
-
-          <div class="rain-actions">
-            <button class="btn ${rainPreview ? 'active-rain' : ''}" id="toggleRainPreviewBtn">${rainPreview ? '☀ Stop Rain Preview' : '🌧 Make It Rain on House'}</button>
-            <button class="btn" id="openRainChartBtn">📊 Full Rain Chart</button>
           </div>
         `;
 

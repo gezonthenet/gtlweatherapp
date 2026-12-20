@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
@@ -107,6 +108,8 @@
       font: 700 12px/1 'JetBrains Mono', monospace; padding: 6px 10px; border-radius: 7px; cursor: pointer;
     }
     .seg button.active { background: var(--cyan); color: #041019; }
+    .seg button.loading { opacity: 0.65; animation: segPulse 0.85s ease-in-out infinite; }
+    @keyframes segPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
     html[data-theme="light"] .seg button.active { color: #ffffff; }
     .btn {
       border: 1px solid var(--border); background: var(--panel2); color: var(--text);
@@ -670,10 +673,11 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261220b"></script>
+  <script src="weather-engine.js?v=20261220c"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
+    const THEME_KEY = 'gtlweather_theme';
     const search = new URLSearchParams(window.location.search);
     const urlKey = (search.get('key') || '').trim();
     let storedKey = '';
@@ -682,6 +686,18 @@
     if (urlKey) {
       try { window.localStorage.setItem(STORAGE_KEY, urlKey); } catch {}
     }
+
+    function applyTheme(theme) {
+      const th = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', th);
+      document.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('active', x.dataset.th === th));
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute('content', th === 'light' ? '#ece7dc' : '#050811');
+    }
+    try {
+      const savedTheme = window.localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark' || savedTheme === 'light') applyTheme(savedTheme);
+    } catch {}
 
     function showAccessGate() {
       document.getElementById('loader').classList.add('hidden');
@@ -711,8 +727,58 @@
       let stepMins = 60;
       let colMode = 'temp';
       let rainPreview = false;
+      let isManualSync = false;
       let chart = null;
       let mobChart = null;
+      let activeTableRow = null;
+      let scrubRaf = 0;
+      let lastWindTxt = '';
+      let lastSolarTxt = '';
+
+      // Cache frequently accessed DOM nodes once
+      const $ = id => document.getElementById(id);
+      const dom = {
+        liveBtn: $('liveBtn'),
+        tmSlider: $('tmSlider'),
+        tmPlayBtn: $('tmPlayBtn'),
+        tmStart: $('tmStart'),
+        tmNow: $('tmNow'),
+        rangeSeg: $('rangeSeg'),
+        atmoBar: $('atmoBar'),
+        insBar: $('insBar'),
+        histTable: $('histTable'),
+        rainModal: $('rainModal'),
+        rainSheet: $('rainSheet'),
+        mobRainBadge: $('mobRainBadge'),
+        mobChartHead: $('mobChartHead'),
+        resetFocus: $('resetFocus'),
+        chartTitle: $('chartTitle'),
+        svgStars: $('svgStars'),
+        svgRain: $('svgRain'),
+        svgClouds: $('svgClouds'),
+        skyStop1: $('skyStop1'),
+        skyStop2: $('skyStop2'),
+        skyStop3: $('skyStop3'),
+        groundTurf: $('groundTurf'),
+        groundStop1: $('groundStop1'),
+        groundStop2: $('groundStop2'),
+        sunArc: $('sunArc'),
+        sunGroup: $('sunGroup'),
+        sunHalo: $('sunHalo'),
+        sunCorona: $('sunCorona'),
+        moonGroup: $('moonGroup'),
+        svgSolar: $('svgSolar'),
+        svgWind: $('svgWind'),
+        hudWindBg: $('hudWindBg'),
+        hudSolarBg: $('hudSolarBg'),
+        shedEmc: $('txt-shed-emc'),
+      };
+      const zoneDom = Object.fromEntries(W.ZONES.map(z => [z.id, {
+        fill: $(`fill-${z.id}`),
+        t: $(`txt-${z.id}-t`),
+        h: $(`txt-${z.id}-h`),
+        d: $(`txt-${z.id}-d`),
+      }]));
 
       const playheadPlugin = {
         id: 'playhead',
@@ -736,14 +802,21 @@
         }
       };
 
-      const rangeSeg = document.getElementById('rangeSeg');
-      function syncRangeButtons(id) {
-        rangeSeg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.rid === id));
+      function syncRangeButtons(id, loading = false) {
+        dom.rangeSeg.querySelectorAll('button').forEach(x => {
+          const isAct = x.dataset.rid === id;
+          x.classList.toggle('active', isAct);
+          x.classList.toggle('loading', isAct && loading);
+        });
       }
-      function loadRangeAndSync(id) {
+      async function loadRangeAndSync(id) {
         stopPlay(); scrubIdx = null;
-        syncRangeButtons(id);
-        return engine.loadRange(id, false);
+        syncRangeButtons(id, true);
+        try {
+          return await engine.loadRange(id, false);
+        } finally {
+          syncRangeButtons(engine.rangeId, false);
+        }
       }
       W.TIME_OPTIONS.forEach(opt => {
         const b = document.createElement('button');
@@ -752,18 +825,16 @@
         if (opt.id === '3m' || opt.id === '1y') b.className = 'hide-mob';
         if (opt.id === engine.rangeId) b.classList.add('active');
         b.onclick = () => { loadRangeAndSync(opt.id).catch(() => {}); };
-        rangeSeg.appendChild(b);
+        dom.rangeSeg.appendChild(b);
       });
 
       document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
-        document.querySelectorAll('[data-th]').forEach(x => x.classList.remove('active')); b.classList.add('active');
-        document.documentElement.setAttribute('data-theme', b.dataset.th);
-        const tc = document.querySelector('meta[name="theme-color"]');
-        if (tc) tc.setAttribute('content', b.dataset.th === 'light' ? '#ece7dc' : '#050811');
+        applyTheme(b.dataset.th);
+        try { window.localStorage.setItem(THEME_KEY, b.dataset.th); } catch {}
         if (engine.state) renderChart(engine.state);
       });
 
-      document.getElementById('shareBtn').onclick = (e) => {
+      $('shareBtn').onclick = (e) => {
         const u = `${window.location.origin}${window.location.pathname}?key=${encodeURIComponent(accessKey)}&timeOption=${encodeURIComponent(engine.rangeId)}`;
         navigator.clipboard?.writeText(u).then(() => {
           const orig = e.target.textContent;
@@ -772,26 +843,30 @@
         });
       };
 
-      const tmSlider = document.getElementById('tmSlider');
+      const tmSlider = dom.tmSlider;
       tmSlider.oninput = () => {
         stopPlay();
         if (!engine.state) return;
         const v = Number(tmSlider.value);
         scrubIdx = v >= engine.state.timestamps.length - 1 ? null : v;
-        renderSnapshot();
-        highlightActiveTableRow();
-        if (chart) chart.draw();
-        if (mobChart) mobChart.draw();
+        if (scrubRaf) return;
+        scrubRaf = requestAnimationFrame(() => {
+          scrubRaf = 0;
+          renderSnapshot();
+          highlightActiveTableRow();
+          if (chart) chart.draw();
+          if (mobChart) mobChart.draw();
+        });
       };
 
       function stopPlay() {
         if (playTimer) { clearInterval(playTimer); playTimer = null; }
-        document.getElementById('tmPlayBtn').textContent = '▶';
+        dom.tmPlayBtn.textContent = '▶';
       }
-      document.getElementById('tmPlayBtn').onclick = () => {
+      dom.tmPlayBtn.onclick = () => {
         if (!engine.state) return;
         if (playTimer) { stopPlay(); return; }
-        document.getElementById('tmPlayBtn').textContent = '❚❚';
+        dom.tmPlayBtn.textContent = '❚❚';
         if (scrubIdx === null || scrubIdx >= engine.state.timestamps.length - 1) scrubIdx = 0;
         playTimer = setInterval(() => {
           if (!engine.state) return;
@@ -810,11 +885,20 @@
         }, 125);
       };
 
-      document.getElementById('liveBtn').onclick = () => {
-        stopPlay(); scrubIdx = null;
-        if (engine.state) {
-          tmSlider.value = String(engine.state.timestamps.length - 1);
-          renderSnapshot(); highlightActiveTableRow(); if (chart) chart.draw(); if (mobChart) mobChart.draw();
+      dom.liveBtn.onclick = () => {
+        if (scrubIdx !== null || rainPreview) {
+          stopPlay(); scrubIdx = null; rainPreview = false;
+          if (engine.state) {
+            tmSlider.value = String(engine.state.timestamps.length - 1);
+            renderSnapshot(); highlightActiveTableRow(); if (chart) chart.draw(); if (mobChart) mobChart.draw();
+          }
+        } else if (!isManualSync) {
+          isManualSync = true;
+          updateLivePill();
+          engine.refreshRealtime().catch(() => {}).finally(() => {
+            isManualSync = false;
+            updateLivePill();
+          });
         }
       };
 
@@ -830,18 +914,30 @@
         document.querySelectorAll('[data-cols]').forEach(x => x.classList.remove('active')); b.classList.add('active');
         colMode = b.dataset.cols; if (engine.state) renderTable(engine.state);
       });
-      document.getElementById('csvBtn').onclick = () => engine.exportCSV();
+      $('csvBtn').onclick = () => engine.exportCSV();
 
-      document.getElementById('resetFocus').onclick = () => {
-        focusRoom = null; document.getElementById('resetFocus').style.display = 'none';
+      dom.resetFocus.onclick = () => {
+        focusRoom = null; dom.resetFocus.style.display = 'none';
         document.querySelectorAll('[data-room]').forEach(g => g.classList.remove('selected'));
         if (engine.state) renderChart(engine.state);
       };
       document.querySelectorAll('[data-room]').forEach(g => g.onclick = () => {
         focusRoom = focusRoom === g.dataset.room ? null : g.dataset.room;
-        document.getElementById('resetFocus').style.display = focusRoom ? 'inline-block' : 'none';
+        dom.resetFocus.style.display = focusRoom ? 'inline-block' : 'none';
         document.querySelectorAll('[data-room]').forEach(x => x.classList.toggle('selected', x.dataset.room === focusRoom));
         if (engine.state) renderChart(engine.state);
+      });
+
+      // Delegated listeners for atmospheric rain tile and historical table rows
+      dom.atmoBar.onclick = (e) => {
+        if (e.target.closest('#rainTileBtn')) openRainModal();
+      };
+      dom.histTable.onclick = (e) => {
+        const tr = e.target.closest('tbody tr[data-idx]');
+        if (tr) jumpToIndex(Number(tr.dataset.idx), true);
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dom.rainModal.classList.contains('open')) closeRainModal();
       });
 
       function switchMTab(t) {
@@ -851,24 +947,34 @@
       }
       document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => switchMTab(b.dataset.mt));
 
-      function renderAll(s) {
+      function renderAll(s, meta = {}) {
+        if (meta.realtimeOnly) {
+          // Non-destructive 30s live tick: keep charts & table scroll position untouched
+          renderSnapshot();
+          if (dom.rainModal.classList.contains('open') && !rainLoading) renderRainModal();
+          return;
+        }
         tmSlider.min = '0';
         tmSlider.max = String(Math.max(0, s.timestamps.length - 1));
         if (scrubIdx === null) tmSlider.value = tmSlider.max;
-        document.getElementById('tmStart').textContent = s.timestamps.length ? W.formatCompactTime(s.timestamps[0], s.rangeId) : '--';
+        dom.tmStart.textContent = s.timestamps.length ? W.formatCompactTime(s.timestamps[0], s.rangeId) : '--';
         renderSnapshot();
         renderTable(s);
         renderChart(s);
-        if (rainModal?.classList.contains('open') && !rainLoading) renderRainModal();
+        if (dom.rainModal.classList.contains('open') && !rainLoading) renderRainModal();
       }
 
       function updateLivePill() {
-        const lb = document.getElementById('liveBtn');
+        const lb = dom.liveBtn;
         if (!lb) return;
         const isLive = scrubIdx === null;
         lb.classList.toggle('replay', !isLive);
         if (!isLive) {
           lb.textContent = '↺ REPLAY · LIVE';
+          return;
+        }
+        if (isManualSync) {
+          lb.textContent = '↻ Syncing...';
           return;
         }
         const latestTs = engine.state?.latestReadingTs;
@@ -880,7 +986,7 @@
           lb.textContent = '● LIVE';
         }
       }
-      setInterval(updateLivePill, 1000);
+      setInterval(() => { if (!document.hidden) updateLivePill(); }, 1000);
 
       function jumpToIndex(idx, goHouse = true) {
         const s = engine.state; if (!s) return;
@@ -896,7 +1002,7 @@
         if (goHouse && window.innerWidth <= 720) switchMTab('house');
       }
 
-      const rainModal = document.getElementById('rainModal');
+      const rainModal = dom.rainModal;
       let rainLoading = false;
       function closeRainModal() { rainModal.classList.remove('open'); }
 
@@ -1157,7 +1263,7 @@
         };
 
         updateLivePill();
-        document.getElementById('tmNow').textContent = isLive ? 'LIVE NOW' : W.formatFullTime(ts);
+        dom.tmNow.textContent = isLive ? 'LIVE NOW' : W.formatFullTime(ts);
 
         const solVal = inst.solar.value ?? 0;
         const rainRate = inst.rain.rate ?? 0;
@@ -1170,10 +1276,10 @@
         const isShadedDay = isSunUp && !isGolden && sun.clearSkySolar > 150 && solVal < sun.clearSkySolar * 0.4;
         const isRaining = rainRate > 0.1 || (!isLive && rainStep >= 0.2) || rainPreview;
 
-        document.getElementById('svgStars').setAttribute('opacity', isRaining ? '0' : (isNight ? '0.92' : (isTwilight ? '0.35' : '0')));
-        document.getElementById('svgRain').setAttribute('opacity', isRaining ? '0.92' : '0');
+        dom.svgStars.setAttribute('opacity', isRaining ? '0' : (isNight ? '0.92' : (isTwilight ? '0.35' : '0')));
+        dom.svgRain.setAttribute('opacity', isRaining ? '0.92' : '0');
 
-        const cloudEl = document.getElementById('svgClouds');
+        const cloudEl = dom.svgClouds;
         if (isRaining) {
           cloudEl.setAttribute('fill', '#cbd5e1');
           cloudEl.setAttribute('opacity', isNight ? '0.32' : '0.68');
@@ -1208,14 +1314,14 @@
         } else {
           sky1 = '#1e76d6'; sky2 = '#5eaef4'; sky3 = '#bde0fe';
         }
-        document.getElementById('skyStop1').setAttribute('stop-color', sky1);
-        document.getElementById('skyStop2').setAttribute('stop-color', sky2);
-        document.getElementById('skyStop3').setAttribute('stop-color', sky3);
+        dom.skyStop1.setAttribute('stop-color', sky1);
+        dom.skyStop2.setAttribute('stop-color', sky2);
+        dom.skyStop3.setAttribute('stop-color', sky3);
 
-        document.getElementById('groundTurf').setAttribute('fill', isNight ? '#213c2f' : (isTwilight ? '#365941' : (isRaining ? '#3f7652' : '#4e9458')));
-        document.getElementById('groundStop1').setAttribute('stop-color', isNight ? '#151e2e' : '#263345');
-        document.getElementById('groundStop2').setAttribute('stop-color', isNight ? '#0a101b' : '#131c2b');
-        document.getElementById('sunArc').setAttribute('stroke', isNight ? 'rgba(226,232,240,0.22)' : 'rgba(255,255,255,0.42)');
+        dom.groundTurf.setAttribute('fill', isNight ? '#213c2f' : (isTwilight ? '#365941' : (isRaining ? '#3f7652' : '#4e9458')));
+        dom.groundStop1.setAttribute('stop-color', isNight ? '#151e2e' : '#263345');
+        dom.groundStop2.setAttribute('stop-color', isNight ? '#0a101b' : '#131c2b');
+        dom.sunArc.setAttribute('stroke', isNight ? 'rgba(226,232,240,0.22)' : 'rgba(255,255,255,0.42)');
 
         const arcPt = (f) => {
           const cf = Math.max(0.02, Math.min(0.98, f));
@@ -1227,64 +1333,77 @@
         };
 
         const [sx, sy] = arcPt(sun.dayFrac);
-        const sunGroup = document.getElementById('sunGroup');
-        sunGroup.setAttribute('transform', `translate(${sx.toFixed(1)}, ${sy.toFixed(1)})`);
-        sunGroup.setAttribute('opacity', isSunUp ? (isRaining ? '0.55' : '1') : '0');
+        dom.sunGroup.setAttribute('transform', `translate(${sx.toFixed(1)}, ${sy.toFixed(1)})`);
+        dom.sunGroup.setAttribute('opacity', isSunUp ? (isRaining ? '0.55' : '1') : '0');
         const haloOpacity = isSunUp ? Math.max(0.55, Math.min(1, solVal / 450 + 0.45)) : 0;
-        document.getElementById('sunHalo').setAttribute('opacity', haloOpacity.toFixed(2));
-        document.getElementById('sunCorona').setAttribute('opacity', isSunUp ? (isRaining ? '0.16' : '0.36') : '0');
+        dom.sunHalo.setAttribute('opacity', haloOpacity.toFixed(2));
+        dom.sunCorona.setAttribute('opacity', isSunUp ? (isRaining ? '0.16' : '0.36') : '0');
 
         const [mx, my] = arcPt(sun.nightFrac);
-        const moonGroup = document.getElementById('moonGroup');
-        moonGroup.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
-        moonGroup.setAttribute('opacity', !isSunUp ? (isRaining ? '0.35' : (isTwilight ? '0.55' : '0.95')) : '0');
+        dom.moonGroup.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
+        dom.moonGroup.setAttribute('opacity', !isSunUp ? (isRaining ? '0.35' : (isTwilight ? '0.55' : '0.95')) : '0');
 
-        const solarEl = document.getElementById('svgSolar');
+        let nextSolarTxt, nextSolarFill;
         if (rainRate > 0.1) {
-          solarEl.textContent = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W`;
-          solarEl.setAttribute('fill', '#7dd3fc');
+          nextSolarTxt = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W`;
+          nextSolarFill = '#7dd3fc';
         } else if (!isLive && rainStep >= 0.2) {
-          solarEl.textContent = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W`;
-          solarEl.setAttribute('fill', '#7dd3fc');
+          nextSolarTxt = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W`;
+          nextSolarFill = '#7dd3fc';
         } else if (rainPreview) {
-          solarEl.textContent = `🌧 Rain Preview · ${Math.round(solVal)} W`;
-          solarEl.setAttribute('fill', '#7dd3fc');
+          nextSolarTxt = `🌧 Rain Preview · ${Math.round(solVal)} W`;
+          nextSolarFill = '#7dd3fc';
         } else {
-          solarEl.textContent = isNight
+          nextSolarTxt = isNight
             ? `☽ Night · 0 W/m²`
             : (isTwilight
               ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m²`
               : `☀ ${Math.round(solVal)} W/m² · UV ${inst.solar.uvi ?? '--'}`);
-          solarEl.setAttribute('fill', isSunUp ? '#fef08a' : '#e0f2fe');
+          nextSolarFill = isSunUp ? '#fef08a' : '#e0f2fe';
         }
+        dom.svgSolar.setAttribute('fill', nextSolarFill);
 
-        const windEl = document.getElementById('svgWind');
-        windEl.textContent = `WIND ${inst.wind.speed ?? '--'} km/h (G ${inst.wind.gust ?? '--'}) · ${inst.wind.compass} ${inst.wind.dir ?? '--'}°`;
+        const nextWindTxt = `WIND ${inst.wind.speed ?? '--'} km/h (G ${inst.wind.gust ?? '--'}) · ${inst.wind.compass} ${inst.wind.dir ?? '--'}°`;
 
-        try {
-          const wb = windEl.getBBox();
-          if (wb.width > 0) document.getElementById('hudWindBg').setAttribute('width', (wb.width + 22).toFixed(1));
-          const sb = solarEl.getBBox();
-          if (sb.width > 0) {
-            const sw = sb.width + 22;
-            const sbg = document.getElementById('hudSolarBg');
-            sbg.setAttribute('width', sw.toFixed(1));
-            sbg.setAttribute('x', (808 - sw).toFixed(1));
-          }
-        } catch {}
+        // Only measure getBBox() when HUD text actually changed to avoid forced SVG reflows while scrubbing
+        if (nextWindTxt !== lastWindTxt) {
+          lastWindTxt = nextWindTxt;
+          dom.svgWind.textContent = nextWindTxt;
+          try {
+            const wb = dom.svgWind.getBBox();
+            if (wb.width > 0) dom.hudWindBg.setAttribute('width', (wb.width + 22).toFixed(1));
+          } catch {}
+        }
+        if (nextSolarTxt !== lastSolarTxt) {
+          lastSolarTxt = nextSolarTxt;
+          dom.svgSolar.textContent = nextSolarTxt;
+          try {
+            const sb = dom.svgSolar.getBBox();
+            if (sb.width > 0) {
+              const sw = sb.width + 22;
+              dom.hudSolarBg.setAttribute('width', sw.toFixed(1));
+              dom.hudSolarBg.setAttribute('x', (808 - sw).toFixed(1));
+            }
+          } catch {}
+        }
 
         const out = zones[0];
 
         zones.forEach(z => {
-          const fill = document.getElementById(`fill-${z.id}`); if (fill) fill.setAttribute('fill', W.tempToColor(z.temp));
-          const t = document.getElementById(`txt-${z.id}-t`); if (t) t.textContent = z.temp !== null ? `${z.temp.toFixed(1)}°` : '--°';
-          const h = document.getElementById(`txt-${z.id}-h`); if (h) h.textContent = z.humidity !== null ? `${z.humidity}%` : '--%';
-          const d = document.getElementById(`txt-${z.id}-d`);
-          if (d && out.temp !== null && z.temp !== null && z.id !== 'outdoor') {
-            const diff = +(z.temp - out.temp).toFixed(1);
-            d.textContent = `${diff > 0 ? '+' : ''}${diff}° vs out`;
+          const zd = zoneDom[z.id];
+          if (!zd) return;
+          if (zd.fill) zd.fill.setAttribute('fill', W.tempToColor(z.temp));
+          if (zd.t) zd.t.textContent = z.temp !== null ? `${z.temp.toFixed(1)}°` : '--°';
+          if (zd.h) zd.h.textContent = z.humidity !== null ? `${z.humidity}%` : '--%';
+          if (zd.d && z.id !== 'outdoor') {
+            if (out.temp !== null && z.temp !== null) {
+              const diff = +(z.temp - out.temp).toFixed(1);
+              zd.d.textContent = `${diff > 0 ? '+' : ''}${diff}° vs out`;
+            } else {
+              zd.d.textContent = '';
+            }
           }
-          if (z.id === 'temp_and_humidity_ch1') document.getElementById('txt-shed-emc').textContent = `Timber EMC ${z.emc ?? '--'}%`;
+          if (z.id === 'temp_and_humidity_ch1' && dom.shedEmc) dom.shedEmc.textContent = `Timber EMC ${z.emc ?? '--'}%`;
         });
 
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0 };
@@ -1297,7 +1416,7 @@
           : (rainRate > 0.1 ? `${rainRate.toFixed(1)}mm/h · Tap` : `Yr ${s.instruments.rain.yearly.toFixed(0)} · Tap`);
         const rainFillPct = rainVal > 0 ? Math.min(82, Math.max(16, Math.round((rainVal / (showWindowRain ? 45 : 15)) * 80))) : 0;
 
-        document.getElementById('atmoBar').innerHTML = `
+        dom.atmoBar.innerHTML = `
           <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10.5px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
           <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10.5px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
           <div class="atmo-cell"><div class="k">Baro ${s.instruments.pressure.trend}</div><div class="v">${inst.pressure.value ?? '--'}</div><div class="s">hPa</div></div>
@@ -1308,7 +1427,6 @@
             <div class="s">${rainSub}</div>
           </div>
         `;
-        document.getElementById('rainTileBtn').onclick = openRainModal;
 
         const liv = zones.find(z => z.id === 'indoor');
         const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
@@ -1318,7 +1436,7 @@
         const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
         const ccSub = diff !== null ? `Out ${out.temp}° / ${liv.temp}°` : '--';
 
-        document.getElementById('insBar').innerHTML = `
+        dom.insBar.innerHTML = `
           <div class="ins-chip ${ccStatus}"><strong>${ccTitle}</strong><span>${ccSub}</span></div>
           <div class="ins-chip ${shed?.emc >= 7.5 && shed?.emc <= 11.5 ? 'good' : 'warn'}"><strong>Shed EMC ${shed?.emc ?? '--'}%</strong><span>${shed?.temp ?? '--'}° · ${shed?.humidity ?? '--'}%</span></div>
           <div class="ins-chip ${(dung?.humidity ?? 0) >= 75 ? 'warn' : 'watch'}"><strong>Dungeon ${dung?.humidity ?? '--'}%</strong><span>${dung?.temp ?? '--'}° · Dew ${dung?.dewPoint ?? '--'}°</span></div>
@@ -1339,29 +1457,16 @@
           }).join('');
           return `<tr data-idx="${i}"><td>${W.formatCompactTime(s.timestamps[i], s.rangeId)}</td>${cells}</tr>`;
         }).join('');
-        const tbl = document.getElementById('histTable');
-        tbl.innerHTML = `<thead><tr><th>Time</th>${zHead}</tr></thead><tbody>${rows}</tbody>`;
-        tbl.querySelectorAll('tbody tr').forEach(tr => {
-          tr.onclick = () => {
-            stopPlay();
-            const idx = Number(tr.dataset.idx);
-            scrubIdx = idx >= s.timestamps.length - 1 ? null : idx;
-            tmSlider.value = String(idx);
-            renderSnapshot();
-            highlightActiveTableRow();
-            if (chart) chart.draw();
-            if (mobChart) mobChart.draw();
-            if (window.innerWidth <= 720) switchMTab('house');
-          };
-        });
+        dom.histTable.innerHTML = `<thead><tr><th>Time</th>${zHead}</tr></thead><tbody>${rows}</tbody>`;
+        activeTableRow = null;
         highlightActiveTableRow();
       }
 
       function highlightActiveTableRow() {
         const target = scrubIdx === null && engine.state ? engine.state.timestamps.length - 1 : scrubIdx;
-        document.querySelectorAll('#histTable tbody tr').forEach(tr => {
-          tr.classList.toggle('active-row', Number(tr.dataset.idx) === target);
-        });
+        if (activeTableRow) activeTableRow.classList.remove('active-row');
+        activeTableRow = target !== null ? dom.histTable.querySelector(`tbody tr[data-idx="${target}"]`) : null;
+        if (activeTableRow) activeTableRow.classList.add('active-row');
       }
 
       function renderChart(s) {
@@ -1377,22 +1482,28 @@
         const overlayRain = maxRainStep > 0 ? rainStepVals : rainDailyVals;
         const maxOverlayRain = Math.max(maxRainStep, maxRainDaily);
 
-        const mHead = document.getElementById('mobChartHead');
-        if (mHead) mHead.textContent = `Synchronized ${s.rangeId} Curve`;
-        const mBadge = document.getElementById('mobRainBadge');
-        if (mBadge) {
-          mBadge.textContent = rs.windowTotal >= 0.1
+        const focusZone = focusRoom ? s.zones.find(z => z.id === focusRoom) : null;
+        if (dom.mobChartHead) {
+          dom.mobChartHead.textContent = focusZone
+            ? `${focusZone.name} vs Out (${s.rangeId})`
+            : `Synchronized ${s.rangeId} Curve`;
+        }
+        if (dom.mobRainBadge) {
+          dom.mobRainBadge.textContent = rs.windowTotal >= 0.1
             ? `💧 ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays}d ▸`
             : `💧 Rain Log ▸`;
         }
-        const mEl = document.getElementById('mobPlayChart');
+        const mEl = $('mobPlayChart');
         if (mEl && mEl.offsetParent !== null) {
           if (mobChart) mobChart.destroy();
           const keyIds = ['outdoor', 'temp_and_humidity_ch2', 'indoor', 'temp_and_humidity_ch1', 'temp_and_humidity_ch3'];
-          const mDatasets = s.zones.filter(z => keyIds.includes(z.id)).map(z => ({
+          const mZones = focusRoom
+            ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor')
+            : s.zones.filter(z => keyIds.includes(z.id));
+          const mDatasets = mZones.map(z => ({
             type: 'line',
             label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
-            borderWidth: z.id === 'outdoor' ? 2.4 : 1.5, pointRadius: 0, tension: 0.35, spanGaps: true, order: 1
+            borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.5 : 1.6, pointRadius: 0, tension: 0.35, spanGaps: true, order: 1
           }));
           if (maxOverlayRain > 0) {
             mDatasets.push({

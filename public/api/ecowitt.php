@@ -103,6 +103,7 @@ if ($ch === false) {
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_ENCODING => '',
     CURLOPT_CONNECTTIMEOUT => 10,
     CURLOPT_TIMEOUT => 20,
     CURLOPT_HTTPHEADER => ['Accept: application/json'],

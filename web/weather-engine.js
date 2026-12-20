@@ -129,20 +129,23 @@
     return '#f59e0b';
   }
 
+  const FMT_TIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+  const FMT_WD_HR = new Intl.DateTimeFormat([], { weekday: 'short', hour: 'numeric' });
+  const FMT_DAY_MON = new Intl.DateTimeFormat([], { day: 'numeric', month: 'short' });
+  const FMT_WD_DAY_MON = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short' });
+  const FMT_WD_DAY = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric' });
+  const FMT_WD = new Intl.DateTimeFormat([], { weekday: 'short' });
+  const FMT_FULL = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
   function formatShortTime(tsSec, rangeId) {
     const d = new Date(tsSec * 1000);
-    if (rangeId === '6h' || rangeId === '24h') {
-      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    }
-    if (rangeId === '48h' || rangeId === '7d') {
-      return d.toLocaleDateString([], { weekday: 'short', hour: 'numeric' });
-    }
-    return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+    if (rangeId === '6h' || rangeId === '24h') return FMT_TIME.format(d);
+    if (rangeId === '48h' || rangeId === '7d') return FMT_WD_HR.format(d);
+    return FMT_DAY_MON.format(d);
   }
 
   function formatFullTime(tsSec) {
-    const d = new Date(tsSec * 1000);
-    return d.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    return FMT_FULL.format(new Date(tsSec * 1000));
   }
 
   /**
@@ -187,6 +190,12 @@
       this.historyTimer = null;
       this.listeners = new Set();
       this.statusListeners = new Set();
+      this.rangeCache = new Map(); // rangeId -> { ts, hist, rt }
+      this.loadSeq = 0;
+      this.isLoadingRange = false;
+      this.lastRealtimeAt = 0;
+      this.lastHistoryAt = 0;
+      this._visHandler = null;
     }
 
     onUpdate(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -194,8 +203,8 @@
     emitStatus(stage, message, progress) {
       this.statusListeners.forEach(fn => fn({ stage, message, progress }));
     }
-    emitState() {
-      this.listeners.forEach(fn => fn(this.state));
+    emitState(meta = {}) {
+      this.listeners.forEach(fn => fn(this.state, meta));
     }
 
     async apiCall(params, signal) {
@@ -207,7 +216,33 @@
       return res.json();
     }
 
-    async init() {
+    _discoverCacheKey() {
+      return `gtlweather_disc_${this.accessKey.slice(0, 8)}`;
+    }
+
+    _readDiscoverCache() {
+      try {
+        const raw = window.sessionStorage?.getItem(this._discoverCacheKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed?.device?.mac && Array.isArray(parsed.sensorGroups) && parsed.sensorGroups.length && (Date.now() - parsed.ts) < 30 * 60e3) {
+          return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    _writeDiscoverCache() {
+      try {
+        window.sessionStorage?.setItem(this._discoverCacheKey(), JSON.stringify({
+          ts: Date.now(),
+          device: this.device,
+          sensorGroups: this.sensorGroups,
+        }));
+      } catch {}
+    }
+
+    async _discoverStation() {
       this.emitStatus('connect', 'Connecting to 72 Broad Gully Rd...', 18);
       const listResp = await this.apiCall({ endpoint: 'list' });
       const list = listResp?.data?.list || [];
@@ -218,58 +253,120 @@
       const infoResp = await this.apiCall({ endpoint: 'info', mac: this.device.mac });
       const lastUpdate = infoResp?.data?.last_update || {};
       this.sensorGroups = Object.keys(lastUpdate).filter(k => k !== 'battery');
+      this._writeDiscoverCache();
+    }
 
-      await this.loadRange(this.rangeId, true);
+    async init() {
+      const cached = this._readDiscoverCache();
+      if (cached) {
+        this.device = cached.device;
+        this.sensorGroups = cached.sensorGroups;
+        try {
+          await this.loadRange(this.rangeId, true, true);
+        } catch (err) {
+          if (String(err?.message || '').includes('401')) throw err;
+          try { window.sessionStorage?.removeItem(this._discoverCacheKey()); } catch {}
+          await this._discoverStation();
+          await this.loadRange(this.rangeId, true, true);
+        }
+      } else {
+        await this._discoverStation();
+        await this.loadRange(this.rangeId, true, true);
+      }
 
-      // Start background polling (clean, no overlapping timers)
+      // Start visibility-aware background polling (saves mobile battery & avoids overlapping timers)
       clearInterval(this.realtimeTimer);
       clearInterval(this.historyTimer);
-      this.realtimeTimer = setInterval(() => this.refreshRealtime().catch(() => {}), 30000);
-      this.historyTimer = setInterval(() => this.loadRange(this.rangeId, false).catch(() => {}), 300000);
+      this.realtimeTimer = setInterval(() => {
+        if (!document.hidden) this.refreshRealtime().catch(() => {});
+      }, 30000);
+      this.historyTimer = setInterval(() => {
+        if (!document.hidden) this.loadRange(this.rangeId, false, true).catch(() => {});
+      }, 300000);
+
+      if (!this._visHandler && typeof document !== 'undefined') {
+        this._visHandler = () => {
+          if (document.hidden || !this.device) return;
+          const now = Date.now();
+          if (now - this.lastHistoryAt > 300000) {
+            this.loadRange(this.rangeId, false, true).catch(() => {});
+          } else if (now - this.lastRealtimeAt > 25000) {
+            this.refreshRealtime().catch(() => {});
+          }
+        };
+        document.addEventListener('visibilitychange', this._visHandler);
+      }
       return this.state;
     }
 
-    async loadRange(rangeId, withStatus = false) {
-      this.rangeId = rangeId;
+    async loadRange(rangeId, withStatus = false, force = false) {
+      const seq = ++this.loadSeq;
+      const opt = TIME_OPTIONS.find(t => t.id === rangeId) || TIME_OPTIONS[1];
+
+      // Serve fresh in-memory cached range immediately when switching ranges back & forth
+      if (!force) {
+        const hit = this.rangeCache.get(opt.id);
+        if (hit && (Date.now() - hit.ts) < 90000) {
+          this.rangeId = opt.id;
+          const latestRt = this.state?.rawRealtime || hit.rt;
+          this.state = this.buildState(hit.hist, latestRt);
+          this.emitState({ realtimeOnly: false, fromCache: true });
+          return this.state;
+        }
+      }
+
       if (this.abortController) this.abortController.abort();
       this.abortController = new AbortController();
       const signal = this.abortController.signal;
+      this.isLoadingRange = true;
 
-      const opt = TIME_OPTIONS.find(t => t.id === rangeId) || TIME_OPTIONS[1];
       const now = new Date();
       const start = new Date(now.getTime() - opt.ms);
       const callBack = this.sensorGroups.join(',');
 
       if (withStatus) this.emitStatus('history', `Loading ${opt.label} atmospheric telemetry...`, 72);
 
-      const [histResp, rtResp] = await Promise.all([
-        this.apiCall({
-          endpoint: 'history',
-          mac: this.device.mac,
-          start_date: formatEcowittDate(start),
-          end_date: formatEcowittDate(now),
-          cycle_type: 'auto',
-          call_back: callBack,
-          temp_unitid: '1',
-          rainfall_unitid: '12',
-        }, signal),
-        this.apiCall({
-          endpoint: 'real_time',
-          mac: this.device.mac,
-          call_back: callBack,
-          temp_unitid: '1',
-          rainfall_unitid: '12',
-        }, signal),
-      ]);
+      try {
+        const [histResp, rtResp] = await Promise.all([
+          this.apiCall({
+            endpoint: 'history',
+            mac: this.device.mac,
+            start_date: formatEcowittDate(start),
+            end_date: formatEcowittDate(now),
+            cycle_type: 'auto',
+            call_back: callBack,
+            temp_unitid: '1',
+            rainfall_unitid: '12',
+          }, signal),
+          this.apiCall({
+            endpoint: 'real_time',
+            mac: this.device.mac,
+            call_back: callBack,
+            temp_unitid: '1',
+            rainfall_unitid: '12',
+          }, signal),
+        ]);
 
-      if (withStatus) this.emitStatus('ready', 'Calibrating microclimate insights...', 100);
-      this.state = this.buildState(histResp?.data || {}, rtResp?.data || {});
-      this.emitState();
-      return this.state;
+        if (seq !== this.loadSeq) return this.state;
+        const histData = histResp?.data || {};
+        const rtData = rtResp?.data || {};
+        this.rangeId = opt.id;
+        this.lastHistoryAt = Date.now();
+        this.lastRealtimeAt = this.lastHistoryAt;
+        this.rangeCache.set(opt.id, { ts: this.lastHistoryAt, hist: histData, rt: rtData });
+
+        if (withStatus) this.emitStatus('ready', 'Calibrating microclimate insights...', 100);
+        this.state = this.buildState(histData, rtData);
+        this.emitState({ realtimeOnly: false });
+        return this.state;
+      } finally {
+        if (seq === this.loadSeq) this.isLoadingRange = false;
+      }
     }
 
     async refreshRealtime() {
-      if (!this.device || !this.state) return;
+      if (!this.device || !this.state || this.isLoadingRange) return;
+      const seqAtStart = this.loadSeq;
       const rtResp = await this.apiCall({
         endpoint: 'real_time',
         mac: this.device.mac,
@@ -277,8 +374,13 @@
         temp_unitid: '1',
         rainfall_unitid: '12',
       });
-      this.state = this.buildState(this.state.rawHistory, rtResp?.data || {});
-      this.emitState();
+      if (seqAtStart !== this.loadSeq || !this.state) return;
+      const rtData = rtResp?.data || {};
+      this.lastRealtimeAt = Date.now();
+      const cached = this.rangeCache.get(this.rangeId);
+      if (cached) cached.rt = rtData;
+      this.state = this.buildState(this.state.rawHistory, rtData);
+      this.emitState({ realtimeOnly: true });
     }
 
     buildState(hist, rt) {
@@ -541,9 +643,9 @@
           const d = new Date(ts * 1000);
           entry = {
             dateKey: dk,
-            label: d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }),
-            shortLabel: d.toLocaleDateString([], { day: 'numeric', month: 'short' }),
-            weekday: d.toLocaleDateString([], { weekday: 'short' }),
+            label: FMT_WD_DAY_MON.format(d),
+            shortLabel: FMT_DAY_MON.format(d),
+            weekday: FMT_WD.format(d),
             ts,
             peakIdx: i,
             peakScore: -1,
@@ -743,7 +845,7 @@
     exportCSV() {
       if (!this.state) return;
       const s = this.state;
-      const headers = ['Timestamp', ...s.zones.flatMap(z => [`${z.name} Temp (C)`, `${z.name} RH (%)`]), 'Solar (W/m2)', 'UVI', 'Rain Daily (mm)', 'Rain Rate (mm/h)', 'Wind (km/h)', 'Gust (km/h)', 'Wind Dir (deg)', 'Pressure (hPa)'];
+      const headers = ['Timestamp', ...s.zones.flatMap(z => [`${z.name} Temp (C)`, `${z.name} RH (%)`]), 'Solar (W/m2)', 'UVI', 'Rain Daily (mm)', 'Rain Step (mm)', 'Rain Rate (mm/h)', 'Wind (km/h)', 'Gust (km/h)', 'Wind Dir (deg)', 'Pressure (hPa)'];
       const rows = [headers.join(',')];
       for (let i = s.timestamps.length - 1; i >= 0; i--) {
         const dt = new Date(s.timestamps[i] * 1000).toISOString();
@@ -753,6 +855,7 @@
           s.series.solar.values[i] ?? '',
           s.series.uvi.values[i] ?? '',
           s.series.rainDaily.values[i] ?? '',
+          s.series.rainStep?.values?.[i] ?? '',
           s.series.rainRate.values[i] ?? '',
           s.series.windSpeed.values[i] ?? '',
           s.series.windGust.values[i] ?? '',
@@ -762,10 +865,12 @@
         rows.push(cols.join(','));
       }
       const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = `gtl-weather-${s.rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
 
@@ -813,10 +918,8 @@
 
   function formatCompactTime(tsSec, rangeId) {
     const d = new Date(tsSec * 1000);
-    if (rangeId === '6h' || rangeId === '24h') {
-      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    }
-    return d.toLocaleDateString([], { weekday: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (rangeId === '6h' || rangeId === '24h') return FMT_TIME.format(d);
+    return `${FMT_WD_DAY.format(d)} ${FMT_TIME.format(d)}`;
   }
 
   global.GTLWeather = {

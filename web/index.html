@@ -708,17 +708,21 @@
       };
 
       const rangeSeg = document.getElementById('rangeSeg');
+      function syncRangeButtons(id) {
+        rangeSeg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.rid === id));
+      }
+      function loadRangeAndSync(id) {
+        stopPlay(); scrubIdx = null;
+        syncRangeButtons(id);
+        return engine.loadRange(id, false);
+      }
       W.TIME_OPTIONS.forEach(opt => {
         const b = document.createElement('button');
         b.textContent = opt.label;
+        b.dataset.rid = opt.id;
         if (opt.id === '3m' || opt.id === '1y') b.className = 'hide-mob';
         if (opt.id === engine.rangeId) b.classList.add('active');
-        b.onclick = () => {
-          stopPlay(); scrubIdx = null;
-          rangeSeg.querySelectorAll('button').forEach(x => x.classList.remove('active'));
-          b.classList.add('active');
-          engine.loadRange(opt.id, false).catch(() => {});
-        };
+        b.onclick = () => { loadRangeAndSync(opt.id).catch(() => {}); };
         rangeSeg.appendChild(b);
       });
 
@@ -826,6 +830,7 @@
         renderSnapshot();
         renderTable(s);
         renderChart(s);
+        if (rainModal?.classList.contains('open') && !rainLoading) renderRainModal();
       }
 
       function updateLivePill() {
@@ -863,15 +868,48 @@
       }
 
       const rainModal = document.getElementById('rainModal');
+      let rainLoading = false;
       function closeRainModal() { rainModal.classList.remove('open'); }
-      function openRainModal() {
-        renderRainModal();
+
+      async function openRainModal() {
+        const s = engine.state; if (!s) return;
+        const rainedToday = (s.instruments?.rain?.daily ?? 0) >= 0.2 || (s.instruments?.rain?.rate ?? 0) > 0.1;
+        const minTarget = rainedToday ? '7d' : '1m';
+        const order = W.TIME_OPTIONS.map(t => t.id);
+        const curOrder = order.indexOf(engine.rangeId);
+        const minOrder = order.indexOf(minTarget);
+        const hasYearlyRain = (s.instruments?.rain?.yearly ?? 0) >= 0.2;
+        const needsWiden = curOrder < minOrder || ((s.rainSummary?.windowTotal ?? 0) < 0.2 && hasYearlyRain && engine.rangeId !== '1y');
+
         rainModal.classList.add('open');
+        if (!needsWiden) {
+          renderRainModal();
+          return;
+        }
+
+        const stepChain = curOrder < minOrder
+          ? order.slice(minOrder)
+          : order.slice(curOrder + 1);
+
+        rainLoading = true;
+        try {
+          for (const rid of stepChain) {
+            if (!rainModal.classList.contains('open')) break;
+            renderRainModal(`Looking back ${rid} for the last rainfall...`);
+            const nextState = await loadRangeAndSync(rid);
+            if (!rainModal.classList.contains('open')) break;
+            const foundRain = (nextState?.rainSummary?.windowTotal ?? 0) >= 0.2;
+            if (foundRain || !hasYearlyRain) break;
+          }
+        } catch {} finally {
+          rainLoading = false;
+          if (rainModal.classList.contains('open')) renderRainModal();
+        }
       }
       rainModal.onclick = (e) => { if (e.target === rainModal) closeRainModal(); };
       document.getElementById('mobRainBadge').onclick = openRainModal;
 
-      function renderRainModal() {
+      function renderRainModal(loadingMsg = '') {
         const s = engine.state; if (!s) return;
         const rs = s.rainSummary || { windowTotal: 0, dailyTotals: [], rainyDays: 0, wettestDay: null, lastRainDay: null, lastRainDaysAgo: null, roofLitres: 0, wateringCans: 0, melbYearPct: 0, mood: { icon: '💧', title: 'Rain Journal', sub: '' } };
         const rain = s.instruments.rain;
@@ -881,18 +919,49 @@
         const waterY = 110 - waterH;
 
         const days = rs.dailyTotals || [];
-        const maxDayMm = Math.max(1, ...days.map(d => d.mm));
-        const barsHtml = days.length ? days.map(d => {
-          const pct = d.mm > 0 ? Math.max(10, Math.round((d.mm / maxDayMm) * 100)) : 4;
-          const wetCls = d.mm >= 0.2 ? 'wet' : '';
-          const mmLbl = d.mm >= 0.2 ? (d.mm >= 10 ? Math.round(d.mm) : d.mm.toFixed(1)) : '';
-          const lbl = days.length <= 8 ? d.weekday : d.shortLabel.split(' ')[0];
-          return `<div class="rbar-col ${wetCls}" data-ridx="${d.peakIdx}" title="${d.label}: ${d.mm.toFixed(1)} mm (click to visit)">
-            <div class="rbar-mm">${mmLbl}</div>
-            <div class="rbar-track"><div class="rbar-fill" style="height:${pct}%"></div></div>
-            <div class="rbar-lbl">${lbl}</div>
-          </div>`;
-        }).join('') : '<div style="font:11px JetBrains Mono;color:var(--muted);padding:12px;">No daily points in range</div>';
+        const isYearlyBars = days.length > 95;
+        let stripTitle = `Daily Rain (${s.rangeId})`;
+        let barsHtml = '<div style="font:11px JetBrains Mono;color:var(--muted);padding:12px;">No daily points in range</div>';
+        if (isYearlyBars) {
+          stripTitle = `Monthly Rain (${s.rangeId})`;
+          const mMap = new Map();
+          days.forEach(d => {
+            const mk = d.dateKey.slice(0, 7);
+            let m = mMap.get(mk);
+            if (!m) {
+              const dt = new Date(d.ts * 1000);
+              m = { label: dt.toLocaleDateString([], { month: 'short', year: '2-digit' }), short: dt.toLocaleDateString([], { month: 'short' }), mm: 0, peakIdx: d.peakIdx, peakMm: -1 };
+              mMap.set(mk, m);
+            }
+            m.mm = +(m.mm + d.mm).toFixed(1);
+            if (d.mm > m.peakMm) { m.peakMm = d.mm; m.peakIdx = d.peakIdx; }
+          });
+          const months = Array.from(mMap.values());
+          const maxM = Math.max(1, ...months.map(m => m.mm));
+          barsHtml = months.map(m => {
+            const pct = m.mm > 0 ? Math.max(10, Math.round((m.mm / maxM) * 100)) : 4;
+            const wetCls = m.mm >= 0.2 ? 'wet' : '';
+            const mmLbl = m.mm >= 0.2 ? Math.round(m.mm) : '';
+            return `<div class="rbar-col ${wetCls}" data-ridx="${m.peakIdx}" title="${m.label}: ${m.mm.toFixed(1)} mm (tap to visit wettest day)">
+              <div class="rbar-mm">${mmLbl}</div>
+              <div class="rbar-track"><div class="rbar-fill" style="height:${pct}%"></div></div>
+              <div class="rbar-lbl">${m.short}</div>
+            </div>`;
+          }).join('');
+        } else if (days.length) {
+          const maxDayMm = Math.max(1, ...days.map(d => d.mm));
+          barsHtml = days.map(d => {
+            const pct = d.mm > 0 ? Math.max(10, Math.round((d.mm / maxDayMm) * 100)) : 4;
+            const wetCls = d.mm >= 0.2 ? 'wet' : '';
+            const mmLbl = d.mm >= 0.2 ? (d.mm >= 10 ? Math.round(d.mm) : d.mm.toFixed(1)) : '';
+            const lbl = days.length <= 8 ? d.weekday : d.shortLabel.split(' ')[0];
+            return `<div class="rbar-col ${wetCls}" data-ridx="${d.peakIdx}" title="${d.label}: ${d.mm.toFixed(1)} mm (click to visit)">
+              <div class="rbar-mm">${mmLbl}</div>
+              <div class="rbar-track"><div class="rbar-fill" style="height:${pct}%"></div></div>
+              <div class="rbar-lbl">${lbl}</div>
+            </div>`;
+          }).join('');
+        }
 
         const lastTxt = rs.lastRainDay
           ? (rs.lastRainDaysAgo === 0 ? `Today (${rs.lastRainDay.mm}mm)` : (rs.lastRainDaysAgo === 1 ? `Yesterday (${rs.lastRainDay.mm}mm)` : `${rs.lastRainDaysAgo}d ago (${rs.lastRainDay.mm}mm)`))
@@ -907,16 +976,25 @@
           : `<div class="rfact wide">
               <div class="k">Rain Rhythm (${s.rangeId})</div>
               <div class="v">Dry Spell · 0.0 mm</div>
-              <div class="s">Try switching to 1m or 3m, or tap Make It Rain below!</div>
+              <div class="s">Try switching to 3m or 1y above, or tap Make It Rain below!</div>
             </div>`;
+
+        const rainRanges = ['7d', '1m', '3m', '1y'].map(rid =>
+          `<button class="${s.rangeId === rid ? 'active' : ''}" data-rrid="${rid}">${rid}</button>`
+        ).join('');
 
         document.getElementById('rainSheet').innerHTML = `
           <div class="rain-head">
             <div>
               <h2>${rs.mood.icon} ${rs.mood.title}</h2>
-              <div class="rsub">${rs.mood.sub}</div>
+              <div class="rsub">${loadingMsg || rs.mood.sub}</div>
             </div>
             <button class="rain-close" id="closeRainBtn" title="Close">✕</button>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <span style="font:700 10px/1 'JetBrains Mono',monospace;color:var(--muted);text-transform:uppercase;">Rain Window</span>
+            <div class="seg" id="rainRangeSeg">${rainRanges}</div>
           </div>
 
           <div class="rain-hero">
@@ -972,10 +1050,10 @@
 
           <div class="rain-strip-wrap">
             <div class="rain-strip-head">
-              <span>Daily Rain (${s.rangeId})</span>
-              <span style="color:var(--cyan)">Tap any day to Time-Travel</span>
+              <span>${stripTitle}</span>
+              <span style="color:var(--cyan)">Tap any bar to Time-Travel</span>
             </div>
-            <div class="rain-bars">${barsHtml}</div>
+            <div class="rain-bars" id="rainBarsScroll">${barsHtml}</div>
           </div>
 
           <div class="rain-actions">
@@ -984,7 +1062,20 @@
           </div>
         `;
 
+        const barsScroll = document.getElementById('rainBarsScroll');
+        if (barsScroll) barsScroll.scrollLeft = barsScroll.scrollWidth;
+
         document.getElementById('closeRainBtn').onclick = closeRainModal;
+        document.querySelectorAll('#rainRangeSeg button').forEach(btn => {
+          btn.onclick = async () => {
+            const rid = btn.dataset.rrid;
+            if (!rid || rid === engine.rangeId) return;
+            rainLoading = true;
+            renderRainModal(`Loading ${rid} rainfall...`);
+            try { await loadRangeAndSync(rid); } catch {}
+            finally { rainLoading = false; if (rainModal.classList.contains('open')) renderRainModal(); }
+          };
+        });
         const visitBtn = document.getElementById('visitWettestBtn');
         if (visitBtn && rs.wettestDay) {
           visitBtn.onclick = () => { closeRainModal(); jumpToIndex(rs.wettestDay.peakIdx, true); };

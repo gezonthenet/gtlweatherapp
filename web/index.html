@@ -95,29 +95,29 @@
       border-radius: 13px; margin-bottom: 10px;
     }
     .live-pill {
-      padding: 4px 9px; border-radius: 99px; font: 700 10.5px/1 'JetBrains Mono', monospace; flex-shrink: 0;
+      padding: 5px 11px; border-radius: 99px; font: 700 12px/1 'JetBrains Mono', monospace; flex-shrink: 0;
       font-variant-numeric: tabular-nums; white-space: nowrap;
       border: 1px solid rgba(52,211,153,0.45); background: rgba(52,211,153,0.14); color: var(--green); cursor: pointer;
     }
     .live-pill.replay { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.16); color: var(--amber); }
     .ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+    .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
     .seg button {
       border: none; background: transparent; color: var(--muted);
-      font: 700 11px/1 'JetBrains Mono', monospace; padding: 5px 8px; border-radius: 6px; cursor: pointer;
+      font: 700 12px/1 'JetBrains Mono', monospace; padding: 6px 10px; border-radius: 7px; cursor: pointer;
     }
     .seg button.active { background: var(--cyan); color: #041019; }
     html[data-theme="light"] .seg button.active { color: #ffffff; }
     .btn {
       border: 1px solid var(--border); background: var(--panel2); color: var(--text);
-      font: 700 11px/1 'JetBrains Mono', monospace; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+      font: 700 12px/1 'JetBrains Mono', monospace; padding: 7px 11px; border-radius: 8px; cursor: pointer;
     }
     .btn:hover { border-color: var(--cyan); }
 
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 13px; }
     .phead {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      font: 700 10.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.09em; text-transform: uppercase;
+      font: 700 11.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase;
       color: var(--muted); margin-bottom: 8px;
     }
 
@@ -140,21 +140,21 @@
       border: 1px solid rgba(34,211,238,0.28); border-radius: 11px;
     }
     .tm-play {
-      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
       border: 1px solid rgba(34,211,238,0.45); background: rgba(34,211,238,0.16); color: var(--cyan);
-      font-size: 13px; cursor: pointer; display: grid; place-items: center;
+      font-size: 14px; cursor: pointer; display: grid; place-items: center;
     }
     .tm-play:hover { background: var(--cyan); color: #041019; }
-    .tm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .tm-lbls { display: flex; justify-content: space-between; font: 600 10.5px/1 'JetBrains Mono', monospace; color: var(--muted); }
-    .tm-lbls strong { color: var(--cyan); font-size: 11px; }
+    .tm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .tm-lbls { display: flex; justify-content: space-between; font: 600 11.5px/1 'JetBrains Mono', monospace; color: var(--muted); }
+    .tm-lbls strong { color: var(--cyan); font-size: 12.5px; }
     input[type="range"].tm-slider { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 0; }
 
     .atmo-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-    .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; position: relative; overflow: hidden; }
-    .atmo-cell .k { font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; position: relative; z-index: 1; }
-    .atmo-cell .v { font: 700 16px/1.15 'JetBrains Mono', monospace; margin-top: 2px; position: relative; z-index: 1; }
-    .atmo-cell .s { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; position: relative; z-index: 1; }
+    .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; position: relative; overflow: hidden; }
+    .atmo-cell .k { font: 700 10.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; position: relative; z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .atmo-cell .v { font: 700 18px/1.15 'JetBrains Mono', monospace; margin-top: 3px; position: relative; z-index: 1; }
+    .atmo-cell .s { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 3px; position: relative; z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .atmo-cell.rain-cell { cursor: pointer; border-color: rgba(14,165,233,0.42); transition: transform 0.12s, border-color 0.15s; }
     .atmo-cell.rain-cell:hover { border-color: #0284c7; transform: translateY(-1px); }
     .atmo-cell.rain-cell .rain-fill {
@@ -165,7 +165,7 @@
     .atmo-cell.rain-cell.pouring { border-color: #0284c7; box-shadow: 0 0 0 1px rgba(14,165,233,0.35); }
     .rain-pill-btn {
       border: 1px solid rgba(14,165,233,0.42); background: rgba(14,165,233,0.14); color: var(--cyan);
-      border-radius: 99px; padding: 2px 7px; font: 700 9.5px/1.2 'JetBrains Mono', monospace;
+      border-radius: 99px; padding: 4px 10px; font: 700 11px/1.2 'JetBrains Mono', monospace;
       cursor: pointer; text-transform: none; letter-spacing: 0.02em;
     }
     .rain-pill-btn:hover { background: var(--cyan); color: #ffffff; }
@@ -243,21 +243,21 @@
     .ins-chip.hot { border-left-color: var(--rose); }
     .ins-chip.warn { border-left-color: var(--amber); }
     .ins-chip.watch { border-left-color: var(--cyan); }
-    .ins-chip strong { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ins-chip span { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ins-chip strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ins-chip span { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .tbl-hint { font: 10.5px/1.2 'JetBrains Mono', monospace; color: var(--cyan); margin-bottom: 6px; }
+    .tbl-hint { font: 11.5px/1.2 'JetBrains Mono', monospace; color: var(--cyan); margin-bottom: 6px; }
     .tbl-wrap { height: 472px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
-    table { width: 100%; border-collapse: collapse; font: 11.5px/1.35 'JetBrains Mono', monospace; }
+    table { width: 100%; border-collapse: collapse; font: 12px/1.35 'JetBrains Mono', monospace; }
     th, td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 2; color: var(--muted); }
-    thead th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-size: 10px; z-index: 3; }
+    thead th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-size: 10.5px; z-index: 3; }
     tbody tr { cursor: pointer; transition: background 0.12s; }
     tbody tr:hover { background: rgba(34,211,238,0.11); }
     tbody tr.active-row { background: rgba(34,211,238,0.22) !important; outline: 1px solid var(--cyan); }
     tbody tr.active-row td:first-child { color: var(--cyan); font-weight: 700; }
 
-    .chart-box { height: 245px; position: relative; }
+    .chart-box { height: 210px; position: relative; }
 
     .mob-play-chart { display: none; }
     .mobile-nav { display: none; }
@@ -271,18 +271,18 @@
     @media (max-width: 720px) {
       html, body { height: 100dvh; overflow: hidden; }
       .shell {
-        height: calc(100dvh - 58px - env(safe-area-inset-bottom, 0px));
-        padding: 7px 7px 5px;
+        height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px));
+        padding: 6px 7px 5px;
         display: flex; flex-direction: column; overflow: hidden;
       }
-      .topbar { padding: 5px 7px; margin-bottom: 5px; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
-      .live-pill { padding: 4px 8px; font-size: 10px; }
-      .seg button { padding: 4px 6px; font-size: 10px; }
+      .topbar { padding: 6px 8px; margin-bottom: 5px; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+      .live-pill { padding: 6px 10px; font-size: 11.5px; }
+      .seg button { padding: 6px 7.5px; font-size: 11.5px; }
       .hide-mob { display: none !important; }
 
       .main-grid { display: contents; }
       .panel { padding: 6px 7px; border-radius: 11px; }
-      .phead { font-size: 9.5px; margin-bottom: 5px; }
+      .phead { font-size: 11px; margin-bottom: 5px; }
 
       [data-msec] { display: none !important; }
       body[data-mtab="house"] [data-msec="house"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; gap: 5px; overflow: hidden; }
@@ -291,45 +291,46 @@
 
       .house-stage, .house-foot { flex-shrink: 0; }
       .mob-play-chart {
-        display: flex !important; flex-direction: column; flex: 1; min-height: 110px;
-        background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px 4px;
+        display: flex !important; flex-direction: column; flex: 1; min-height: 96px;
+        background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 4px;
       }
       .mob-play-wrap { flex: 1; min-height: 0; position: relative; }
 
-      .tm-bar { margin-top: 0; padding: 5px 8px; gap: 8px; flex-shrink: 0; }
-      .tm-play { width: 28px; height: 28px; font-size: 11px; }
-      .tm-lbls { font-size: 9.5px; }
-      .tm-lbls strong { font-size: 10px; }
+      .tm-bar { margin-top: 0; padding: 7px 9px; gap: 9px; flex-shrink: 0; }
+      .tm-play { width: 34px; height: 34px; font-size: 13px; }
+      .tm-lbls { font-size: 11px; }
+      .tm-lbls strong { font-size: 12px; }
 
-      .atmo-bar { gap: 4px; margin-top: 0; }
-      .atmo-cell { padding: 5px 5px; }
-      .atmo-cell .k { font-size: 8.5px; }
-      .atmo-cell .v { font-size: 13px; }
-      .atmo-cell .s { font-size: 8.5px; }
+      .atmo-bar { gap: 5px; margin-top: 0; }
+      .atmo-cell { padding: 7px 6px; }
+      .atmo-cell .k { font-size: 9.5px; }
+      .atmo-cell .v { font-size: 15.5px; margin-top: 3px; }
+      .atmo-cell .s { font-size: 9.5px; margin-top: 3px; }
 
-      .ins-bar { gap: 4px; margin-top: 4px; }
-      .ins-chip { padding: 5px 6px; }
-      .ins-chip strong { font-size: 10px; }
-      .ins-chip span { font-size: 8.5px; }
+      .ins-bar { gap: 5px; margin-top: 5px; }
+      .ins-chip { padding: 7px 7px; }
+      .ins-chip strong { font-size: 11.5px; }
+      .ins-chip span { font-size: 9.5px; margin-top: 2px; }
 
       .tbl-wrap { flex: 1; height: auto; min-height: 0; }
-      table { font-size: 10.5px; }
-      th, td { padding: 5px 4px; }
+      table { font-size: 12px; }
+      th, td { padding: 6px 5px; }
       .chart-box { flex: 1; height: auto; min-height: 0; }
 
       .mobile-nav {
         display: grid; grid-template-columns: repeat(3, 1fr);
         position: fixed; left: 7px; right: 7px; bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-        height: 48px; z-index: 50;
+        height: 54px; z-index: 50;
         background: rgba(11, 17, 32, 0.96); border: 1px solid var(--border);
         border-radius: 14px; padding: 4px; backdrop-filter: blur(16px);
       }
       html[data-theme="light"] .mobile-nav { background: rgba(250, 247, 240, 0.96); }
       .mobile-nav button {
-        border: none; background: transparent; color: var(--muted); border-radius: 9px;
-        font: 700 11px/1.1 'JetBrains Mono', monospace;
+        border: none; background: transparent; color: var(--muted); border-radius: 10px;
+        font: 700 12px/1.15 'JetBrains Mono', monospace;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
       }
+      .mobile-nav button span { font-size: 15px; line-height: 1; }
       .mobile-nav button.active { background: rgba(34,211,238,0.18); color: var(--cyan); }
     }
   </style>
@@ -550,12 +551,12 @@
 
               <!-- High-Contrast Sky HUD Pills -->
               <g id="hudWind">
-                <rect id="hudWindBg" x="14" y="12" width="256" height="24" rx="8" fill="rgba(15,23,42,0.52)" stroke="rgba(255,255,255,0.24)" stroke-width="1" />
-                <text x="24" y="28" fill="#f8fafc" font-family="JetBrains Mono" font-size="11" font-weight="700" id="svgWind">WIND --</text>
+                <rect id="hudWindBg" x="14" y="11" width="276" height="27" rx="8" fill="rgba(15,23,42,0.54)" stroke="rgba(255,255,255,0.26)" stroke-width="1" />
+                <text x="24" y="29" fill="#f8fafc" font-family="JetBrains Mono" font-size="12.5" font-weight="700" id="svgWind">WIND --</text>
               </g>
               <g id="hudSolar">
-                <rect id="hudSolarBg" x="628" y="12" width="178" height="24" rx="8" fill="rgba(15,23,42,0.52)" stroke="rgba(255,255,255,0.24)" stroke-width="1" />
-                <text x="796" y="28" text-anchor="end" fill="#fef08a" font-family="JetBrains Mono" font-size="11" font-weight="700" id="svgSolar">-- W/m² · UV --</text>
+                <rect id="hudSolarBg" x="614" y="11" width="192" height="27" rx="8" fill="rgba(15,23,42,0.54)" stroke="rgba(255,255,255,0.26)" stroke-width="1" />
+                <text x="796" y="29" text-anchor="end" fill="#fef08a" font-family="JetBrains Mono" font-size="12.5" font-weight="700" id="svgSolar">-- W/m² · UV --</text>
               </g>
             </g>
           </svg>
@@ -1160,17 +1161,17 @@
         const rainVal = showWindowRain ? rs.windowTotal : (inst.rain.daily ?? 0);
         const rainSub = showWindowRain
           ? `${rs.rainyDays}d wet · Yr ${s.instruments.rain.yearly.toFixed(0)}`
-          : (rainRate > 0.1 ? `${rainRate.toFixed(1)}mm/h · Tap` : `Yr ${s.instruments.rain.yearly.toFixed(0)}mm · Tap`);
+          : (rainRate > 0.1 ? `${rainRate.toFixed(1)}mm/h · Tap` : `Yr ${s.instruments.rain.yearly.toFixed(0)} · Tap`);
         const rainFillPct = rainVal > 0 ? Math.min(82, Math.max(16, Math.round((rainVal / (showWindowRain ? 45 : 15)) * 80))) : 0;
 
         document.getElementById('atmoBar').innerHTML = `
-          <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
-          <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
+          <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10.5px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
+          <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10.5px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
           <div class="atmo-cell"><div class="k">Baro ${s.instruments.pressure.trend}</div><div class="v">${inst.pressure.value ?? '--'}</div><div class="s">hPa</div></div>
           <div class="atmo-cell rain-cell ${isRaining ? 'pouring' : ''}" id="rainTileBtn" title="Open Rain Journal & Gauge">
             <div class="rain-fill" style="height:${rainFillPct}%"></div>
             <div class="k">${rainTitle}</div>
-            <div class="v">${rainVal.toFixed(1)}<span style="font-size:10px;color:var(--muted)">mm</span></div>
+            <div class="v">${rainVal.toFixed(1)}<span style="font-size:10.5px;color:var(--muted)">mm</span></div>
             <div class="s">${rainSub}</div>
           </div>
         `;
@@ -1182,7 +1183,7 @@
         const diff = (out?.temp !== null && liv?.temp !== null) ? +(out.temp - liv.temp).toFixed(1) : null;
         const ccStatus = diff === null ? 'neutral' : (diff <= -1 ? 'good' : (diff >= 2 ? 'hot' : 'neutral'));
         const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
-        const ccSub = diff !== null ? `Out ${out.temp}° vs Liv ${liv.temp}°` : '--';
+        const ccSub = diff !== null ? `Out ${out.temp}° / ${liv.temp}°` : '--';
 
         document.getElementById('insBar').innerHTML = `
           <div class="ins-chip ${ccStatus}"><strong>${ccTitle}</strong><span>${ccSub}</span></div>
@@ -1281,15 +1282,15 @@
             plugins: [playheadPlugin],
             options: {
               responsive: true, maintainAspectRatio: false, animation: false,
-              plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 9 } } } },
+              plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 9, padding: 6, font: { family: 'JetBrains Mono', size: 10.5 } } } },
               scales: {
-                x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 9 } } },
-                y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 4, font: { size: 9 } } },
+                x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 10.5 } } },
+                y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 4, font: { size: 10.5 } } },
                 ...(maxOverlayRain > 0 ? {
                   yRain: {
                     position: 'left', beginAtZero: true, suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
                     grid: { display: false },
-                    ticks: { color: '#0284c7', maxTicksLimit: 3, font: { size: 8.5 }, callback: v => `${v}mm` }
+                    ticks: { color: '#0284c7', maxTicksLimit: 3, font: { size: 9.5 }, callback: v => `${v}mm` }
                   }
                 } : {})
               }

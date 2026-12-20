@@ -1,0 +1,50 @@
+name: Deploy Weather App to VentraIP
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'web/**'
+      - 'public/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-gtlweather
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy web/ assets via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.VENTRAIP_FTP_SERVER }}
+          username: ${{ secrets.VENTRAIP_FTP_USERNAME }}
+          password: ${{ secrets.VENTRAIP_FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./web/
+          server-dir: ./weather/
+          exclude: |
+            **/.git*
+            .ftpquota
+            .ftp-deploy*
+            api/**
+            .htaccess
+
+      - name: Deploy public/ PHP proxy and .htaccess via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.VENTRAIP_FTP_SERVER }}
+          username: ${{ secrets.VENTRAIP_FTP_USERNAME }}
+          password: ${{ secrets.VENTRAIP_FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./public/
+          server-dir: ./weather/
+          dangerous-clean-slate: false
+          state-name: .ftp-deploy-public-state.json

@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#050811" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GTL Weather" />
+  <title>GTL Weather — 72 Broad Gully Rd</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #050811;
+      --panel: #0b1120;
+      --panel2: #121b2f;
+      --border: rgba(148, 163, 184, 0.17);
+      --text: #eef2ff;
+      --muted: #8494b0;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --green: #34d399;
+      --rose: #fb7185;
+      --radius: 14px;
+    }
+    html[data-theme="light"] {
+      --bg: #ece7dc;
+      --panel: #faf7f0;
+      --panel2: #e6e0d3;
+      --border: rgba(20, 22, 26, 0.14);
+      --text: #14161a;
+      --muted: #5a606c;
+      --cyan: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(34,211,238,0.12), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    html[data-theme="light"] body { background: var(--bg); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* ===== PRIVATE GATE ===== */
+    #accessGate {
+      display: none;
+      position: fixed; inset: 0; z-index: 200;
+      background: #050811; color: #e2e8f0;
+      align-items: center; justify-content: center; text-align: center; padding: 24px;
+    }
+    #accessGate.visible { display: flex; }
+    .gate-box {
+      max-width: 360px; padding: 28px 24px; border-radius: 16px;
+      background: #0b1120; border: 1px solid rgba(148,163,184,0.2);
+    }
+    .gate-box h1 { margin: 0 0 8px; font-size: 18px; }
+    .gate-box p { margin: 0; font-size: 13px; color: #94a3b8; line-height: 1.5; }
+
+    /* ===== LOADER: 4D THERMAL LASER SCAN ===== */
+    #loader {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #04070f;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .scan-stage { position: relative; width: 320px; height: 170px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(34,211,238,0.28); background: #080e1c; display: grid; place-items: center; }
+    .scan-beam {
+      position: absolute; top: 0; bottom: 0; width: 58px;
+      background: linear-gradient(90deg, transparent, rgba(34,211,238,0.45), rgba(251,146,60,0.5), transparent);
+      animation: laserScan 1.5s ease-in-out infinite alternate;
+    }
+    @keyframes laserScan { from { left: -30px; } to { left: 292px; } }
+    .ld-lbl { margin-top: 14px; font: 700 12px/1 'JetBrains Mono', monospace; letter-spacing: 0.2em; color: #22d3ee; text-transform: uppercase; }
+    .ld-msg { margin-top: 7px; font: 12px/1.3 'JetBrains Mono', monospace; color: #8494b0; }
+
+    /* ===== SHELL ===== */
+    .shell { max-width: 1520px; margin: 0 auto; padding: 11px 15px 32px; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 13px; margin-bottom: 10px;
+    }
+    .id-row { display: flex; align-items: center; gap: 9px; }
+    .live-pill {
+      padding: 4px 9px; border-radius: 99px; font: 700 10.5px/1 'JetBrains Mono', monospace;
+      border: 1px solid rgba(52,211,153,0.45); background: rgba(52,211,153,0.14); color: var(--green); cursor: pointer;
+    }
+    .live-pill.replay { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.16); color: var(--amber); }
+    .id-row h1 { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; }
+    .id-row .sub { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); }
+    .ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+    .seg button {
+      border: none; background: transparent; color: var(--muted);
+      font: 700 11px/1 'JetBrains Mono', monospace; padding: 5px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .seg button.active { background: var(--cyan); color: #041019; }
+    html[data-theme="light"] .seg button.active { color: #ffffff; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+      font: 700 11px/1 'JetBrains Mono', monospace; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--cyan); }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 13px; }
+    .phead {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font: 700 10.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.09em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 8px;
+    }
+
+    .main-grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+    .house-svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+    .room-group { cursor: pointer; transition: filter 0.15s; }
+    .room-group:hover { filter: brightness(1.08); }
+    .room-group.selected .room-outline { stroke: #22d3ee; stroke-width: 3; }
+    .rain-line { stroke-dasharray: 8 10; animation: rainFall 0.65s linear infinite; }
+    @keyframes rainFall { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
+
+    .tm-bar {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 8px; padding: 8px 10px;
+      background: linear-gradient(90deg, rgba(34,211,238,0.1), rgba(245,158,11,0.08));
+      border: 1px solid rgba(34,211,238,0.28); border-radius: 11px;
+    }
+    .tm-play {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid rgba(34,211,238,0.45); background: rgba(34,211,238,0.16); color: var(--cyan);
+      font-size: 13px; cursor: pointer; display: grid; place-items: center;
+    }
+    .tm-play:hover { background: var(--cyan); color: #041019; }
+    .tm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .tm-lbls { display: flex; justify-content: space-between; font: 600 10.5px/1 'JetBrains Mono', monospace; color: var(--muted); }
+    .tm-lbls strong { color: var(--cyan); font-size: 11px; }
+    input[type="range"].tm-slider { width: 100%; accent-color: #22d3ee; cursor: pointer; margin: 0; }
+
+    .atmo-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .atmo-cell { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; }
+    .atmo-cell .k { font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; }
+    .atmo-cell .v { font: 700 16px/1.15 'JetBrains Mono', monospace; margin-top: 2px; }
+    .atmo-cell .s { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+
+    .ins-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .ins-chip { background: var(--panel2); border-left: 3px solid var(--muted); border-radius: 9px; padding: 7px 9px; font-size: 11px; min-width: 0; overflow: hidden; }
+    .ins-chip.good { border-left-color: var(--green); }
+    .ins-chip.hot { border-left-color: var(--rose); }
+    .ins-chip.warn { border-left-color: var(--amber); }
+    .ins-chip.watch { border-left-color: var(--cyan); }
+    .ins-chip strong { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ins-chip span { font: 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .tbl-hint { font: 10.5px/1.2 'JetBrains Mono', monospace; color: var(--cyan); margin-bottom: 6px; }
+    .tbl-wrap { height: 472px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; font: 11.5px/1.35 'JetBrains Mono', monospace; }
+    th, td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 2; color: var(--muted); }
+    thead th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-size: 10px; z-index: 3; }
+    tbody tr { cursor: pointer; transition: background 0.12s; }
+    tbody tr:hover { background: rgba(34,211,238,0.11); }
+    tbody tr.active-row { background: rgba(34,211,238,0.22) !important; outline: 1px solid var(--cyan); }
+    tbody tr.active-row td:first-child { color: var(--cyan); font-weight: 700; }
+
+    .chart-box { height: 245px; position: relative; }
+
+    .mob-play-chart { display: none; }
+    .mobile-nav { display: none; }
+
+    @media (max-width: 1120px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .tbl-wrap { height: 320px; }
+    }
+
+    /* ===== ZERO-SCROLL MOBILE 4D POCKET HOUSE ===== */
+    @media (max-width: 720px) {
+      html, body { height: 100dvh; overflow: hidden; }
+      .shell {
+        height: calc(100dvh - 58px - env(safe-area-inset-bottom, 0px));
+        padding: 7px 7px 5px;
+        display: flex; flex-direction: column; overflow: hidden;
+      }
+      .topbar { padding: 6px 8px; margin-bottom: 6px; gap: 5px; flex-shrink: 0; }
+      .id-row h1 { font-size: 13.5px; }
+      .id-row .sub { font-size: 9.5px; }
+      .seg button { padding: 4px 6px; font-size: 10px; }
+      .hide-mob { display: none !important; }
+
+      .main-grid { display: contents; }
+      .panel { padding: 7px 8px; border-radius: 11px; }
+      .phead { font-size: 9.5px; margin-bottom: 5px; }
+
+      [data-msec] { display: none !important; }
+      body[data-mtab="house"] [data-msec="house"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; gap: 6px; overflow: hidden; }
+      body[data-mtab="table"] [data-msec="table"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+      body[data-mtab="charts"] [data-msec="charts"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+
+      .mob-play-chart {
+        display: flex !important; flex-direction: column; flex: 1; min-height: 110px;
+        background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 4px;
+      }
+      .mob-play-wrap { flex: 1; min-height: 0; position: relative; }
+
+      .tm-bar { margin-top: 6px; padding: 6px 8px; gap: 8px; }
+      .tm-play { width: 28px; height: 28px; font-size: 11px; }
+      .tm-lbls { font-size: 9.5px; }
+      .tm-lbls strong { font-size: 10px; }
+
+      .atmo-bar { gap: 4px; margin-top: 6px; }
+      .atmo-cell { padding: 5px 5px; }
+      .atmo-cell .k { font-size: 8.5px; }
+      .atmo-cell .v { font-size: 13px; }
+      .atmo-cell .s { font-size: 8.5px; }
+
+      .ins-bar { gap: 4px; margin-top: 6px; }
+      .ins-chip { padding: 5px 6px; }
+      .ins-chip strong { font-size: 10px; }
+      .ins-chip span { font-size: 8.5px; }
+
+      .tbl-wrap { flex: 1; height: auto; min-height: 0; }
+      table { font-size: 10.5px; }
+      th, td { padding: 5px 4px; }
+      .chart-box { flex: 1; height: auto; min-height: 0; }
+
+      .mobile-nav {
+        display: grid; grid-template-columns: repeat(3, 1fr);
+        position: fixed; left: 7px; right: 7px; bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        height: 48px; z-index: 50;
+        background: rgba(11, 17, 32, 0.96); border: 1px solid var(--border);
+        border-radius: 14px; padding: 4px; backdrop-filter: blur(16px);
+      }
+      html[data-theme="light"] .mobile-nav { background: rgba(250, 247, 240, 0.96); }
+      .mobile-nav button {
+        border: none; background: transparent; color: var(--muted); border-radius: 9px;
+        font: 700 11px/1.1 'JetBrains Mono', monospace;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+      }
+      .mobile-nav button.active { background: rgba(34,211,238,0.18); color: var(--cyan); }
+    }
+  </style>
+</head>
+<body data-mtab="house">
+  <!-- PRIVATE ACCESS GATE -->
+  <div id="accessGate">
+    <div class="gate-box">
+      <h1>Private Page</h1>
+      <p>A valid access link is required to view this dashboard.</p>
+    </div>
+  </div>
+
+  <!-- 4D LASER SCAN LOADER -->
+  <div id="loader">
+    <div class="scan-stage">
+      <div class="scan-beam"></div>
+      <svg width="290" height="145" viewBox="0 0 340 185">
+        <path fill="none" stroke="rgba(34,211,238,0.7)" stroke-width="2" d="M16,102 L37,88 L58,102 L58,136 L16,136 Z" />
+        <path fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" d="M74,88 L148,46 L222,88 L222,172 L74,172 Z M74,136 L222,136 M148,88 L148,172" />
+        <path fill="none" stroke="rgba(251,146,60,0.8)" stroke-width="2" d="M238,88 L282,62 L326,88 L326,136 L238,136 Z" />
+      </svg>
+    </div>
+    <div class="ld-lbl">GTL Weather · 4D Station</div>
+    <div class="ld-msg" id="loaderMsg">Connecting to 72 Broad Gully Rd...</div>
+  </div>
+
+  <div class="shell" id="appShell">
+    <header class="topbar">
+      <div class="id-row">
+        <button class="live-pill" id="liveBtn">● LIVE</button>
+        <div>
+          <h1 id="stationName">72 Broad Gully Road</h1>
+          <div class="sub" id="subline">Connecting...</div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <div class="seg" id="rangeSeg"></div>
+        <div class="seg hide-mob">
+          <button class="active" data-th="dark">Dark</button>
+          <button data-th="light">Paper</button>
+        </div>
+        <button class="btn hide-mob" id="shareBtn" title="Copy private share link">↗ Share</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- 4D HOUSE + TIME MACHINE (ZERO-SCROLL ON MOBILE) -->
+      <div class="panel" data-msec="house">
+        <div>
+          <div class="phead">
+            <span id="houseHead">4D Thermal Property — Scrub Time or Click Any Table Row</span>
+            <span id="spreadTag" class="mono">Spread --</span>
+          </div>
+          <svg class="house-svg" viewBox="0 0 820 392" id="houseSvg">
+            <defs>
+              <linearGradient id="skyB3" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0b1326" id="skyStop1" />
+                <stop offset="100%" stop-color="#1e293b" id="skyStop2" />
+              </linearGradient>
+              <radialGradient id="sunG3" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0.95" />
+                <stop offset="48%" stop-color="#fb923c" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#fb923c" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <rect x="0" y="0" width="820" height="392" rx="10" fill="url(#skyB3)" />
+
+            <!-- Night Stars -->
+            <g id="svgStars" opacity="0" style="transition: opacity 0.4s;">
+              <circle cx="240" cy="36" r="1.5" fill="#e2e8f0" /><circle cx="310" cy="22" r="1.2" fill="#e2e8f0" />
+              <circle cx="430" cy="30" r="1.8" fill="#cbd5e1" /><circle cx="520" cy="48" r="1.3" fill="#e2e8f0" />
+              <circle cx="610" cy="26" r="1.6" fill="#e2e8f0" /><circle cx="760" cy="42" r="1.4" fill="#cbd5e1" />
+              <circle cx="485" cy="18" r="1.1" fill="#e2e8f0" /><circle cx="275" cy="54" r="1.2" fill="#cbd5e1" />
+            </g>
+
+            <!-- Live Animated Rain Layer (visible when rain_rate > 0.1 mm/h) -->
+            <g id="svgRain" opacity="0" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" style="transition: opacity 0.35s;">
+              <line class="rain-line" x1="210" y1="20" x2="194" y2="150" />
+              <line class="rain-line" x1="295" y1="10" x2="279" y2="140" style="animation-delay:.15s" />
+              <line class="rain-line" x1="380" y1="18" x2="364" y2="148" style="animation-delay:.3s" />
+              <line class="rain-line" x1="470" y1="12" x2="454" y2="142" style="animation-delay:.45s" />
+              <line class="rain-line" x1="560" y1="22" x2="544" y2="152" style="animation-delay:.2s" />
+              <line class="rain-line" x1="650" y1="15" x2="634" y2="145" style="animation-delay:.35s" />
+              <line class="rain-line" x1="740" y1="20" x2="724" y2="150" style="animation-delay:.5s" />
+            </g>
+
+            <!-- Dynamic Sun Arc + Moving Sun Orb -->
+            <path d="M90,148 Q410,-10 730,148" fill="none" stroke="rgba(253,224,71,0.22)" stroke-width="1.3" stroke-dasharray="5 6" />
+            <circle cx="650" cy="60" r="56" fill="url(#sunG3)" id="sunHalo" />
+            <circle cx="650" cy="60" r="18" fill="#fde047" id="sunCore" />
+            <text x="650" y="34" text-anchor="middle" fill="#fef08a" font-family="JetBrains Mono" font-size="11" font-weight="700" id="svgSolar">-- W/m² · UV --</text>
+
+            <text x="22" y="28" fill="#bae6fd" font-family="JetBrains Mono" font-size="11.5" font-weight="700" id="svgWind">WIND --</text>
+
+            <!-- Ground -->
+            <rect x="0" y="272" width="820" height="120" fill="#0d131d" />
+            <line x1="0" y1="272" x2="820" y2="272" stroke="rgba(255,255,255,0.24)" stroke-width="2" />
+            <text x="16" y="291" fill="rgba(148,163,184,0.55)" font-family="JetBrains Mono" font-size="9.5">GROUND LEVEL</text>
+
+            <!-- Outdoor Station -->
+            <g class="room-group" data-room="outdoor">
+              <rect class="room-outline" x="22" y="68" width="156" height="68" rx="11" fill="#f97316" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" id="fill-outdoor" style="transition: fill 0.25s;" />
+              <text x="34" y="88" fill="#fff" font-size="10.5" font-weight="700">OUTDOOR</text>
+              <text x="34" y="121" fill="#fff" font-size="27" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-t">--°</text>
+              <text x="167" y="121" text-anchor="end" fill="#fff" font-size="14" font-family="JetBrains Mono" id="txt-outdoor-h">--%</text>
+            </g>
+
+            <!-- Standalone 10m2 Office (Pitched Gable Roof) -->
+            <polygon points="22,188 89,158 156,188" fill="#334155" stroke="rgba(255,255,255,0.35)" stroke-width="1.8" />
+            <g class="room-group" data-room="temp_and_humidity_ch2">
+              <rect class="room-outline" x="30" y="190" width="118" height="80" rx="6" fill="#6366f1" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-temp_and_humidity_ch2" style="transition: fill 0.25s;" />
+              <text x="40" y="208" fill="#fff" font-size="10.5" font-weight="700">OFFICE</text>
+              <text x="139" y="208" text-anchor="end" fill="#fff" font-size="9.5" font-family="JetBrains Mono" opacity="0.8">10m²</text>
+              <text x="40" y="240" fill="#fff" font-size="23" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-t">--°</text>
+              <text x="139" y="240" text-anchor="end" fill="#fff" font-size="12" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-h">--%</text>
+              <text x="40" y="261" fill="#fff" font-size="9.5" font-family="JetBrains Mono" opacity="0.88" id="txt-temp_and_humidity_ch2-d"></text>
+            </g>
+
+            <!-- Main House (Clean Pitched Roof) -->
+            <polygon points="172,154 352,78 532,154" fill="#1e293b" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
+            <text x="352" y="139" text-anchor="middle" fill="rgba(226,232,240,0.68)" font-family="JetBrains Mono" font-size="10.5" font-weight="700" letter-spacing="1.5">MAIN HOUSE</text>
+
+            <!-- Living Room + Bedroom -->
+            <g class="room-group" data-room="indoor">
+              <rect class="room-outline" x="188" y="156" width="161" height="114" rx="6" fill="#22c55e" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-indoor" style="transition: fill 0.25s;" />
+              <text x="200" y="178" fill="#fff" font-size="11" font-weight="700">LIVING ROOM</text>
+              <text x="200" y="222" fill="#fff" font-size="29" font-weight="800" font-family="JetBrains Mono" id="txt-indoor-t">--°</text>
+              <text x="336" y="222" text-anchor="end" fill="#fff" font-size="15" font-family="JetBrains Mono" id="txt-indoor-h">--%</text>
+              <text x="200" y="253" fill="#fff" font-size="10.5" font-family="JetBrains Mono" opacity="0.9" id="txt-indoor-d"></text>
+            </g>
+            <g class="room-group" data-room="temp_and_humidity_ch5">
+              <rect class="room-outline" x="355" y="156" width="161" height="114" rx="6" fill="#ec4899" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-temp_and_humidity_ch5" style="transition: fill 0.25s;" />
+              <text x="367" y="178" fill="#fff" font-size="11" font-weight="700">BEDROOM</text>
+              <text x="367" y="222" fill="#fff" font-size="29" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-t">--°</text>
+              <text x="503" y="222" text-anchor="end" fill="#fff" font-size="15" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-h">--%</text>
+              <text x="367" y="253" fill="#fff" font-size="10.5" font-family="JetBrains Mono" opacity="0.9" id="txt-temp_and_humidity_ch5-d"></text>
+            </g>
+
+            <!-- Dungeon + Subfloor -->
+            <g class="room-group" data-room="temp_and_humidity_ch3">
+              <rect class="room-outline" x="188" y="278" width="161" height="96" rx="6" fill="#14b8a6" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-temp_and_humidity_ch3" style="transition: fill 0.25s;" />
+              <text x="200" y="299" fill="#fff" font-size="11" font-weight="700">DUNGEON</text>
+              <text x="200" y="336" fill="#fff" font-size="27" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-t">--°</text>
+              <text x="336" y="336" text-anchor="end" fill="#fff" font-size="15" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-h">--%</text>
+              <text x="200" y="361" fill="#fff" font-size="10.5" font-family="JetBrains Mono" opacity="0.9" id="txt-temp_and_humidity_ch3-d"></text>
+            </g>
+            <g class="room-group" data-room="temp_and_humidity_ch4">
+              <rect class="room-outline" x="355" y="278" width="161" height="96" rx="6" fill="#06b6d4" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-temp_and_humidity_ch4" style="transition: fill 0.25s;" />
+              <text x="367" y="299" fill="#fff" font-size="11" font-weight="700">SUBFLOOR</text>
+              <text x="367" y="336" fill="#fff" font-size="27" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-t">--°</text>
+              <text x="503" y="336" text-anchor="end" fill="#fff" font-size="15" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-h">--%</text>
+              <text x="367" y="361" fill="#fff" font-size="10.5" font-family="JetBrains Mono" opacity="0.9" id="txt-temp_and_humidity_ch4-d"></text>
+            </g>
+
+            <!-- Detached 35m2 Woodshop Shed -->
+            <polygon points="546,154 672,102 798,154" fill="#334155" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
+            <g class="room-group" data-room="temp_and_humidity_ch1">
+              <rect class="room-outline" x="556" y="156" width="232" height="114" rx="6" fill="#ef4444" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" id="fill-temp_and_humidity_ch1" style="transition: fill 0.25s;" />
+              <text x="570" y="178" fill="#fff" font-size="11.5" font-weight="700">WOODSHOP SHED</text>
+              <text x="774" y="178" text-anchor="end" fill="#fff" font-size="10.5" font-family="JetBrains Mono" opacity="0.85">35m²</text>
+              <text x="570" y="222" fill="#fff" font-size="31" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-t">--°</text>
+              <text x="774" y="222" text-anchor="end" fill="#fff" font-size="16" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-h">--%</text>
+              <rect x="570" y="238" width="204" height="22" rx="6" fill="rgba(0,0,0,0.32)" />
+              <text x="672" y="253" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700" font-family="JetBrains Mono" id="txt-shed-emc">Timber EMC --%</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- MOBILE LIVE PLAYHEAD MINI-CHART -->
+        <div class="mob-play-chart">
+          <div class="phead" style="margin-bottom:2px;"><span>Synchronized 24h Curve</span><span style="color:var(--cyan)">Scrub Below</span></div>
+          <div class="mob-play-wrap"><canvas id="mobPlayChart"></canvas></div>
+        </div>
+
+        <!-- FUSED TIME-MACHINE SCRUBBER -->
+        <div>
+          <div class="tm-bar">
+            <button class="tm-play" id="tmPlayBtn" title="Play timelapse">▶</button>
+            <div class="tm-mid">
+              <div class="tm-lbls">
+                <span id="tmStart">--</span>
+                <strong id="tmNow">LIVE NOW</strong>
+                <span>LIVE</span>
+              </div>
+              <input type="range" class="tm-slider" id="tmSlider" min="0" max="100" value="100" />
+            </div>
+          </div>
+          <div class="atmo-bar" id="atmoBar"></div>
+          <div class="ins-bar" id="insBar"></div>
+        </div>
+      </div>
+
+      <!-- ALWAYS-VISIBLE CLICK-TO-TIME-TRAVEL HISTORICAL TABLE -->
+      <div class="panel" data-msec="table">
+        <div class="phead">
+          <span>Exact Historical Table</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <div class="seg">
+              <button class="active" data-step="60">1h</button>
+              <button data-step="30">30m</button>
+              <button data-step="15">15m</button>
+              <button data-step="5">5m</button>
+            </div>
+            <div class="seg">
+              <button class="active" data-cols="temp">°C</button>
+              <button data-cols="rh">%</button>
+              <button data-cols="both">Both</button>
+            </div>
+            <button class="btn hide-mob" id="csvBtn">CSV</button>
+          </div>
+        </div>
+        <div class="tbl-hint">Tip: Click any row to transport the 4D House &amp; Chart to that exact time!</div>
+        <div class="tbl-wrap"><table id="histTable"></table></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM: SYNCHRONIZED PLAYHEAD CHART -->
+    <div class="panel" data-msec="charts">
+      <div class="phead">
+        <span id="chartTitle">All Zones — Temperature (°C) · Click chart to time-travel</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn" id="resetFocus" style="display:none; padding:4px 8px;">Show All</button>
+          <div class="seg">
+            <button class="active" data-cm="temp">Temp</button>
+            <button data-cm="hum">RH %</button>
+            <button data-cm="atmo">Sun/Rain</button>
+            <button data-cm="wind">Wind/hPa</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="mainChart"></canvas></div>
+    </div>
+  </div>
+
+  <nav class="mobile-nav">
+    <button class="active" data-mt="house"><span>⌂</span>4D House</button>
+    <button data-mt="table"><span>▤</span>Table</button>
+    <button data-mt="charts"><span>∿</span>Charts</button>
+  </nav>
+
+  <script src="weather-engine.js"></script>
+  <script>
+    const W = window.GTLWeather;
+    const STORAGE_KEY = 'gtlweather_access_key';
+    const search = new URLSearchParams(window.location.search);
+    const urlKey = (search.get('key') || '').trim();
+    let storedKey = '';
+    try { storedKey = (window.localStorage.getItem(STORAGE_KEY) || '').trim(); } catch {}
+    const activeKey = urlKey || storedKey;
+    if (urlKey) {
+      try { window.localStorage.setItem(STORAGE_KEY, urlKey); } catch {}
+    }
+
+    function showAccessGate() {
+      document.getElementById('loader').classList.add('hidden');
+      document.getElementById('appShell').style.display = 'none';
+      document.getElementById('accessGate').classList.add('visible');
+    }
+
+    if (!activeKey) {
+      showAccessGate();
+    } else {
+      bootApp(activeKey);
+    }
+
+    function bootApp(accessKey) {
+      const initRange = (search.get('timeOption') || '24h').trim();
+      const validIds = W.TIME_OPTIONS.map(t => t.id);
+      const engine = new W.WeatherEngine({
+        apiBase: 'api/ecowitt.php',
+        accessKey,
+        rangeId: validIds.includes(initRange) ? initRange : '24h',
+      });
+
+      let scrubIdx = null;
+      let playTimer = null;
+      let focusRoom = null;
+      let chartMode = 'temp';
+      let stepMins = 60;
+      let colMode = 'temp';
+      let chart = null;
+      let mobChart = null;
+
+      const playheadPlugin = {
+        id: 'playhead',
+        afterDraw(ch) {
+          if (scrubIdx === null) return;
+          const meta = ch.getDatasetMeta(0);
+          if (!meta?.data?.[scrubIdx]) return;
+          const x = meta.data[scrubIdx].x;
+          const { top, bottom } = ch.chartArea;
+          const c = ch.ctx;
+          c.save(); c.strokeStyle = '#22d3ee'; c.lineWidth = 2; c.setLineDash([4, 3]);
+          c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
+        }
+      };
+
+      const rangeSeg = document.getElementById('rangeSeg');
+      W.TIME_OPTIONS.forEach(opt => {
+        const b = document.createElement('button');
+        b.textContent = opt.label;
+        if (opt.id === '3m' || opt.id === '1y') b.className = 'hide-mob';
+        if (opt.id === engine.rangeId) b.classList.add('active');
+        b.onclick = () => {
+          stopPlay(); scrubIdx = null;
+          rangeSeg.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          engine.loadRange(opt.id, false).catch(() => {});
+        };
+        rangeSeg.appendChild(b);
+      });
+
+      document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('[data-th]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+        document.documentElement.setAttribute('data-theme', b.dataset.th);
+        if (engine.state) renderChart(engine.state);
+      });
+
+      document.getElementById('shareBtn').onclick = (e) => {
+        const u = `${window.location.origin}${window.location.pathname}?key=${encodeURIComponent(accessKey)}&timeOption=${encodeURIComponent(engine.rangeId)}`;
+        navigator.clipboard?.writeText(u).then(() => {
+          const orig = e.target.textContent;
+          e.target.textContent = '✓ Copied';
+          setTimeout(() => { e.target.textContent = orig; }, 1600);
+        });
+      };
+
+      const tmSlider = document.getElementById('tmSlider');
+      tmSlider.oninput = () => {
+        stopPlay();
+        if (!engine.state) return;
+        const v = Number(tmSlider.value);
+        scrubIdx = v >= engine.state.timestamps.length - 1 ? null : v;
+        renderSnapshot();
+        highlightActiveTableRow();
+        if (chart) chart.draw();
+        if (mobChart) mobChart.draw();
+      };
+
+      function stopPlay() {
+        if (playTimer) { clearInterval(playTimer); playTimer = null; }
+        document.getElementById('tmPlayBtn').textContent = '▶';
+      }
+      document.getElementById('tmPlayBtn').onclick = () => {
+        if (!engine.state) return;
+        if (playTimer) { stopPlay(); return; }
+        document.getElementById('tmPlayBtn').textContent = '❚❚';
+        if (scrubIdx === null || scrubIdx >= engine.state.timestamps.length - 1) scrubIdx = 0;
+        playTimer = setInterval(() => {
+          if (!engine.state) return;
+          scrubIdx += Math.max(1, Math.floor(engine.state.timestamps.length / 72));
+          if (scrubIdx >= engine.state.timestamps.length - 1) {
+            scrubIdx = null;
+            tmSlider.value = String(engine.state.timestamps.length - 1);
+            stopPlay();
+          } else {
+            tmSlider.value = String(scrubIdx);
+          }
+          renderSnapshot();
+          highlightActiveTableRow();
+          if (chart) chart.draw();
+          if (mobChart) mobChart.draw();
+        }, 125);
+      };
+
+      document.getElementById('liveBtn').onclick = () => {
+        stopPlay(); scrubIdx = null;
+        if (engine.state) {
+          tmSlider.value = String(engine.state.timestamps.length - 1);
+          renderSnapshot(); highlightActiveTableRow(); if (chart) chart.draw(); if (mobChart) mobChart.draw();
+        }
+      };
+
+      document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('[data-cm]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+        chartMode = b.dataset.cm; if (engine.state) renderChart(engine.state);
+      });
+      document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('[data-step]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+        stepMins = Number(b.dataset.step); if (engine.state) renderTable(engine.state);
+      });
+      document.querySelectorAll('[data-cols]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('[data-cols]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+        colMode = b.dataset.cols; if (engine.state) renderTable(engine.state);
+      });
+      document.getElementById('csvBtn').onclick = () => engine.exportCSV();
+
+      document.getElementById('resetFocus').onclick = () => {
+        focusRoom = null; document.getElementById('resetFocus').style.display = 'none';
+        document.querySelectorAll('[data-room]').forEach(g => g.classList.remove('selected'));
+        if (engine.state) renderChart(engine.state);
+      };
+      document.querySelectorAll('[data-room]').forEach(g => g.onclick = () => {
+        focusRoom = focusRoom === g.dataset.room ? null : g.dataset.room;
+        document.getElementById('resetFocus').style.display = focusRoom ? 'inline-block' : 'none';
+        document.querySelectorAll('[data-room]').forEach(x => x.classList.toggle('selected', x.dataset.room === focusRoom));
+        if (engine.state) renderChart(engine.state);
+      });
+
+      function switchMTab(t) {
+        document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('active', x.dataset.mt === t));
+        document.body.setAttribute('data-mtab', t);
+        if ((t === 'charts' || t === 'house') && engine.state) setTimeout(() => renderChart(engine.state), 40);
+      }
+      document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => switchMTab(b.dataset.mt));
+
+      function renderAll(s) {
+        document.getElementById('stationName').textContent = s.device.name || 'GTL Weather';
+        tmSlider.min = '0';
+        tmSlider.max = String(Math.max(0, s.timestamps.length - 1));
+        if (scrubIdx === null) tmSlider.value = tmSlider.max;
+        document.getElementById('tmStart').textContent = s.timestamps.length ? W.formatCompactTime(s.timestamps[0], s.rangeId) : '--';
+        renderSnapshot();
+        renderTable(s);
+        renderChart(s);
+      }
+
+      function renderSnapshot() {
+        const s = engine.state; if (!s) return;
+        const isLive = scrubIdx === null;
+        const snap = isLive ? null : engine.getSnapshotAt(scrubIdx);
+        const zones = isLive ? s.zones : snap.zones;
+        const ts = isLive ? (s.latestReadingTs || s.timestamps[s.timestamps.length - 1]) : snap.ts;
+        const inst = isLive ? s.instruments : {
+          wind: { ...s.instruments.wind, ...snap.instruments.wind },
+          solar: { ...s.instruments.solar, ...snap.instruments.solar },
+          pressure: { ...s.instruments.pressure, ...snap.instruments.pressure },
+          rain: { ...s.instruments.rain, ...snap.instruments.rain },
+        };
+
+        const lb = document.getElementById('liveBtn');
+        lb.textContent = isLive ? '● LIVE' : '↺ REPLAY (Tap LIVE)';
+        lb.classList.toggle('replay', !isLive);
+        document.getElementById('tmNow').textContent = isLive ? 'LIVE NOW' : W.formatFullTime(ts);
+        const ago = s.latestReadingTs ? Math.max(0, Math.floor(Date.now() / 1000 - s.latestReadingTs)) : 0;
+        document.getElementById('subline').textContent = isLive
+          ? `Live ${ago}s ago · ${s.timestamps.length} pts (${s.rangeId})`
+          : `Time-Machine · ${W.formatFullTime(ts)}`;
+
+        const dt = new Date(ts * 1000);
+        const hrs = dt.getHours() + dt.getMinutes() / 60;
+        const solVal = inst.solar.value ?? 0;
+        const rainRate = inst.rain.rate ?? 0;
+        const isNight = solVal < 12;
+        document.getElementById('svgStars').setAttribute('opacity', isNight && rainRate <= 0.1 ? '0.9' : '0');
+        document.getElementById('svgRain').setAttribute('opacity', rainRate > 0.1 ? '0.85' : '0');
+
+        if (rainRate > 0.1) {
+          document.getElementById('skyStop1').setAttribute('stop-color', '#0c1a30');
+          document.getElementById('skyStop2').setAttribute('stop-color', '#1e3a5f');
+        } else if (isNight) {
+          document.getElementById('skyStop1').setAttribute('stop-color', '#030612');
+          document.getElementById('skyStop2').setAttribute('stop-color', '#101b3a');
+        } else if (solVal > 350 && (zones[0].temp ?? 20) >= 28) {
+          document.getElementById('skyStop1').setAttribute('stop-color', '#172554');
+          document.getElementById('skyStop2').setAttribute('stop-color', '#7c2d12');
+        } else {
+          document.getElementById('skyStop1').setAttribute('stop-color', '#132440');
+          document.getElementById('skyStop2').setAttribute('stop-color', '#334155');
+        }
+
+        const frac = Math.max(0.05, Math.min(0.95, (hrs - 6) / 14));
+        const u = 1 - frac;
+        const sx = u * u * 90 + 2 * u * frac * 410 + frac * frac * 730;
+        const sy = u * u * 148 + 2 * u * frac * (-10) + frac * frac * 148;
+        document.getElementById('sunCore').setAttribute('cx', sx.toFixed(1));
+        document.getElementById('sunCore').setAttribute('cy', sy.toFixed(1));
+        document.getElementById('sunCore').setAttribute('opacity', isNight ? '0.15' : '1');
+        document.getElementById('sunHalo').setAttribute('cx', sx.toFixed(1));
+        document.getElementById('sunHalo').setAttribute('cy', sy.toFixed(1));
+        document.getElementById('sunHalo').setAttribute('opacity', isNight ? '0.05' : Math.max(0.25, Math.min(1, solVal / 650)).toFixed(2));
+        document.getElementById('svgSolar').setAttribute('x', sx.toFixed(1));
+        document.getElementById('svgSolar').setAttribute('y', Math.max(20, sy - 24).toFixed(1));
+        document.getElementById('svgSolar').textContent = isNight ? 'Night · 0 W/m²' : `${Math.round(solVal)} W/m² · UV ${inst.solar.uvi ?? '--'}`;
+
+        document.getElementById('svgWind').textContent = `WIND ${inst.wind.speed ?? '--'} km/h (G ${inst.wind.gust ?? '--'}) · ${inst.wind.compass} ${inst.wind.dir ?? '--'}°`;
+
+        const out = zones[0];
+        const validT = zones.map(z => z.temp).filter(v => v !== null);
+        const spread = validT.length >= 2 ? (Math.max(...validT) - Math.min(...validT)).toFixed(1) : '--';
+        document.getElementById('spreadTag').textContent = `Spread ${spread}°C`;
+
+        zones.forEach(z => {
+          const fill = document.getElementById(`fill-${z.id}`); if (fill) fill.setAttribute('fill', W.tempToColor(z.temp));
+          const t = document.getElementById(`txt-${z.id}-t`); if (t) t.textContent = z.temp !== null ? `${z.temp.toFixed(1)}°` : '--°';
+          const h = document.getElementById(`txt-${z.id}-h`); if (h) h.textContent = z.humidity !== null ? `${z.humidity}%` : '--%';
+          const d = document.getElementById(`txt-${z.id}-d`);
+          if (d && out.temp !== null && z.temp !== null && z.id !== 'outdoor') {
+            const diff = +(z.temp - out.temp).toFixed(1);
+            d.textContent = `${diff > 0 ? '+' : ''}${diff}° vs out`;
+          }
+          if (z.id === 'temp_and_humidity_ch1') document.getElementById('txt-shed-emc').textContent = `Timber EMC ${z.emc ?? '--'}%`;
+        });
+
+        document.getElementById('atmoBar').innerHTML = `
+          <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
+          <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
+          <div class="atmo-cell"><div class="k">Baro ${s.instruments.pressure.trend}</div><div class="v">${inst.pressure.value ?? '--'}</div><div class="s">hPa</div></div>
+          <div class="atmo-cell"><div class="k">Rain</div><div class="v">${(inst.rain.daily ?? 0).toFixed(1)}<span style="font-size:10px;color:var(--muted)">mm</span></div><div class="s">Yr ${s.instruments.rain.yearly.toFixed(0)}mm</div></div>
+        `;
+
+        const liv = zones.find(z => z.id === 'indoor');
+        const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
+        const dung = zones.find(z => z.id === 'temp_and_humidity_ch3');
+        const diff = (out?.temp !== null && liv?.temp !== null) ? +(out.temp - liv.temp).toFixed(1) : null;
+        const ccStatus = diff === null ? 'neutral' : (diff <= -1 ? 'good' : (diff >= 2 ? 'hot' : 'neutral'));
+        const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
+        const ccSub = diff !== null ? `Out ${out.temp}° vs Liv ${liv.temp}°` : '--';
+
+        document.getElementById('insBar').innerHTML = `
+          <div class="ins-chip ${ccStatus}"><strong>${ccTitle}</strong><span>${ccSub}</span></div>
+          <div class="ins-chip ${shed?.emc >= 7.5 && shed?.emc <= 11.5 ? 'good' : 'warn'}"><strong>Shed EMC ${shed?.emc ?? '--'}%</strong><span>${shed?.temp ?? '--'}° · ${shed?.humidity ?? '--'}%</span></div>
+          <div class="ins-chip ${(dung?.humidity ?? 0) >= 75 ? 'warn' : 'watch'}"><strong>Dungeon ${dung?.humidity ?? '--'}%</strong><span>${dung?.temp ?? '--'}° · Dew ${dung?.dewPoint ?? '--'}°</span></div>
+        `;
+      }
+
+      function renderTable(s) {
+        const idxs = W.getTableIndices(s.timestamps, stepMins).slice(0, 220);
+        const zHead = s.zones.map(z => colMode === 'temp' ? `<th style="color:${z.color}">${z.short}</th>` : (colMode === 'rh' ? `<th style="color:${z.color}">${z.short}%</th>` : `<th style="color:${z.color}">${z.short}°</th><th>%</th>`)).join('');
+        const rows = idxs.map(i => {
+          const cells = s.zones.map(z => {
+            const t = s.series.zones[z.id].temp[i];
+            const h = s.series.zones[z.id].humidity[i];
+            const bg = t !== null ? W.tempToColor(t).replace('rgb(', 'rgba(').replace(')', ',0.16)') : 'transparent';
+            if (colMode === 'temp') return `<td style="background:${bg};font-weight:700">${t !== null ? t.toFixed(1) : '—'}</td>`;
+            if (colMode === 'rh') return `<td>${h !== null ? h + '%' : '—'}</td>`;
+            return `<td style="background:${bg};font-weight:700">${t !== null ? t.toFixed(1) : '—'}</td><td style="color:var(--muted)">${h ?? '—'}</td>`;
+          }).join('');
+          return `<tr data-idx="${i}"><td>${W.formatCompactTime(s.timestamps[i], s.rangeId)}</td>${cells}</tr>`;
+        }).join('');
+        const tbl = document.getElementById('histTable');
+        tbl.innerHTML = `<thead><tr><th>Time</th>${zHead}</tr></thead><tbody>${rows}</tbody>`;
+        tbl.querySelectorAll('tbody tr').forEach(tr => {
+          tr.onclick = () => {
+            stopPlay();
+            const idx = Number(tr.dataset.idx);
+            scrubIdx = idx >= s.timestamps.length - 1 ? null : idx;
+            tmSlider.value = String(idx);
+            renderSnapshot();
+            highlightActiveTableRow();
+            if (chart) chart.draw();
+            if (mobChart) mobChart.draw();
+            if (window.innerWidth <= 720) switchMTab('house');
+          };
+        });
+        highlightActiveTableRow();
+      }
+
+      function highlightActiveTableRow() {
+        const target = scrubIdx === null && engine.state ? engine.state.timestamps.length - 1 : scrubIdx;
+        document.querySelectorAll('#histTable tbody tr').forEach(tr => {
+          tr.classList.toggle('active-row', Number(tr.dataset.idx) === target);
+        });
+      }
+
+      function renderChart(s) {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const gridColor = isLight ? 'rgba(20,22,26,0.08)' : 'rgba(148,163,184,0.09)';
+        const tickColor = isLight ? '#5a606c' : '#8494b0';
+        const labels = s.timestamps.map(ts => W.formatShortTime(ts, s.rangeId));
+
+        const mEl = document.getElementById('mobPlayChart');
+        if (mEl && mEl.offsetParent !== null) {
+          if (mobChart) mobChart.destroy();
+          const keyIds = ['outdoor', 'temp_and_humidity_ch2', 'indoor', 'temp_and_humidity_ch1', 'temp_and_humidity_ch3'];
+          mobChart = new Chart(mEl, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: s.zones.filter(z => keyIds.includes(z.id)).map(z => ({
+                label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
+                borderWidth: z.id === 'outdoor' ? 2.4 : 1.5, pointRadius: 0, tension: 0.35, spanGaps: true
+              }))
+            },
+            plugins: [playheadPlugin],
+            options: {
+              responsive: true, maintainAspectRatio: false, animation: false,
+              plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 9 } } } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 9 } } },
+                y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 4, font: { size: 9 } } },
+              }
+            }
+          });
+        }
+
+        const el = document.getElementById('mainChart');
+        if (!el || el.offsetParent === null) return;
+        const zones = focusRoom ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor') : s.zones;
+        let datasets = [], yTitle = '°C', extra = {};
+        if (chartMode === 'temp') {
+          datasets = zones.map(z => ({ label: z.name, data: s.series.zones[z.id].temp, borderColor: z.color, borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.8 : 1.7, pointRadius: 0, tension: 0.3, spanGaps: true }));
+        } else if (chartMode === 'hum') {
+          yTitle = 'RH %';
+          datasets = zones.map(z => ({ label: z.name, data: s.series.zones[z.id].humidity, borderColor: z.color, borderWidth: 1.8, pointRadius: 0, tension: 0.3, spanGaps: true }));
+        } else if (chartMode === 'atmo') {
+          yTitle = 'Rain mm';
+          datasets = [
+            { label: 'Solar W/m²', data: s.series.solar.values, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.2)', fill: true, borderWidth: 1.5, pointRadius: 0, yAxisID: 'yL', spanGaps: true },
+            { label: 'Rain mm', data: s.series.rainDaily.values, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.3)', fill: true, borderWidth: 1.5, pointRadius: 0, yAxisID: 'y', spanGaps: true },
+          ];
+          extra = { yL: { position: 'left', min: 0, suggestedMax: 1200, grid: { display: false }, ticks: { color: '#f59e0b' } } };
+        } else {
+          yTitle = 'km/h';
+          datasets = [
+            { label: 'Gust km/h', data: s.series.windGust.values, borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.16)', fill: true, borderWidth: 2, pointRadius: 0, yAxisID: 'y', spanGaps: true },
+            { label: 'Pressure hPa', data: s.series.pressure.values, borderColor: '#a855f7', borderWidth: 2, pointRadius: 0, yAxisID: 'yP', spanGaps: true },
+          ];
+          extra = { yP: { position: 'left', grid: { display: false }, ticks: { color: '#a855f7' } } };
+        }
+        if (chart) chart.destroy();
+        chart = new Chart(el, {
+          type: 'line',
+          data: { labels, datasets },
+          plugins: [playheadPlugin],
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { mode: 'index', intersect: false },
+            onClick: (_, els) => {
+              if (els.length) {
+                stopPlay();
+                scrubIdx = els[0].index;
+                tmSlider.value = String(scrubIdx);
+                renderSnapshot(); highlightActiveTableRow(); chart.draw(); if (mobChart) mobChart.draw();
+              }
+            },
+            plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, font: { family: 'JetBrains Mono', size: 10.5 } } } },
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 10, maxRotation: 0 } },
+              y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: yTitle, color: tickColor } },
+              ...extra,
+            }
+          }
+        });
+      }
+
+      engine.onStatus(({ message }) => { document.getElementById('loaderMsg').textContent = message; });
+      engine.onUpdate(renderAll);
+      engine.init().then(() => {
+        setTimeout(() => document.getElementById('loader').classList.add('hidden'), 500);
+      }).catch(err => {
+        if (String(err?.message || '').includes('401')) {
+          try { window.localStorage.removeItem(STORAGE_KEY); } catch {}
+          showAccessGate();
+        } else {
+          document.getElementById('loaderMsg').textContent = `Connection issue: ${err.message}`;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -6,7 +6,7 @@
   </div>
 </div>
 
-<div class="realtimeTopRow">
+<div class="realtimeTopRow" *ngIf="ecowittApiService.ACCESS_KEY && !accessDenied">
   <div>
     <button (click)="showHideDatasets()" class="showHideAllDatasets">
       <div>
@@ -27,7 +27,7 @@
     <button (click)="showHideDatasetsReset()" class="showHideAllDatasets">RESET</button>
   </div>
   <div>
-    <button><a [href]="'./?appKey='+ecowittApiService.APPLICATION_KEY+'&apiKey='+ecowittApiService.API_KEY+'&timeOption='+selectedTimeOption">SHARE</a></button>
+    <button><a [href]="'./?key='+ecowittApiService.ACCESS_KEY+'&timeOption='+selectedTimeOption">SHARE</a></button>
   </div>
   <div>
     <button *ngFor="let tO of timeOptions" (click)="selectedTimeOption = tO; getNewestWeatherReading.emit(true);" [class.activeTimeOption]="selectedTimeOption === tO">{{tO}}</button>
@@ -38,25 +38,17 @@
 </div>
 
 
-<ng-container *ngIf="!(ecowittApiService.API_KEY && ecowittApiService.APPLICATION_KEY)">
-  <h1>Enter your Ecowitt API key and APPLICATION key</h1>
-  <form [formGroup]="appKeysForm" (ngSubmit)="appKeySubmit()">
-
-    <label for="appKey">APPLICATION Key: </label>
-    <input id="appKey" type="text" formControlName="appKey">
-  
-    <label for="apiKey">API Key: </label>
-    <input id="apiKey" type="text" formControlName="apiKey">
-    <button type="submit">Submit</button>
-  </form>
+<ng-container *ngIf="!ecowittApiService.ACCESS_KEY || accessDenied">
+  <h1>Private Page</h1>
+  <p>A valid access link is required to view this page.</p>
 </ng-container>
 
 
-<div class="chart-holder" [style.width]="wideMode ? '200vw' : 'unset'" [style.height]="wideMode ? '70vh' : 'unset'">
+<div class="chart-holder" *ngIf="ecowittApiService.ACCESS_KEY && !accessDenied" [style.width]="wideMode ? '200vw' : 'unset'" [style.height]="wideMode ? '70vh' : 'unset'">
   <canvas id="baseChart">
   </canvas>
 </div>
-<div *ngIf="(ecowittApiService.API_KEY && ecowittApiService.APPLICATION_KEY)" class="resetButtons">
+<div *ngIf="ecowittApiService.ACCESS_KEY && !accessDenied" class="resetButtons">
   <button *ngFor="let type of types" (click)="showHideDatasetsByType(type)" class="showHideAllDatasets">{{type}} only</button>
   <button (click)="showHideDatasetsReset()" class="showHideAllDatasets">RESET</button>
 </div>

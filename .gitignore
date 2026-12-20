@@ -1,3 +1,7 @@
 /.angular/cache
 node_modules/
 dist/
+prototypes/
+.env
+.env.*
+deploy/weather_config.php

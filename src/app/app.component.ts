@@ -44,6 +44,7 @@ export class AppComponent implements OnInit{
     appKey: new UntypedFormControl(),
   });
   public fetchingData: boolean = true;
+  public accessDenied: boolean = false;
   public realTime: any = {};
   public lastRealtimeUpdate: Date = new Date();
   public secondsSinceLastUpdate: number = 0;
@@ -104,138 +105,149 @@ export class AppComponent implements OnInit{
       filter(event => event instanceof NavigationEnd),
       first()
     ).subscribe(() => {
-      if (document.cookie.includes('gtlweatherapp_app_key') && document.cookie.includes('gtlweatherapp_api_key')) {
-        //we have the cookies, so we can get the data
-        this.ecowittApiService.API_KEY = document.cookie.split('gtlweatherapp_api_key=')[1].split(';')[0];
-        this.ecowittApiService.APPLICATION_KEY = document.cookie.split('gtlweatherapp_app_key=')[1].split(';')[0];
-        this.appKeysForm.get('apiKey')?.setValue(this.ecowittApiService.API_KEY);
-        this.appKeysForm.get('appKey')?.setValue(this.ecowittApiService.APPLICATION_KEY);
+      const searchParams = new URLSearchParams(window.location.search);
+      const urlKey = (searchParams.get('key') || '').trim();
+      let storedKey = '';
+      try {
+        storedKey = (window.localStorage.getItem('gtlweather_access_key') || '').trim();
+      } catch {
+        storedKey = '';
       }
 
-      console.log("url", this.router);
-      if (this.router.url.includes('apiKey') && this.router.url.includes('appKey')) {
-        this.ecowittApiService.API_KEY = this.router.url.split('apiKey=')[1].split('&')[0];
-        this.ecowittApiService.APPLICATION_KEY = this.router.url.split('appKey=')[1].split('&')[0];
-        this.appKeysForm.get('apiKey')?.setValue(this.ecowittApiService.API_KEY);
-        this.appKeysForm.get('appKey')?.setValue(this.ecowittApiService.APPLICATION_KEY);
+      if (urlKey) {
+        this.ecowittApiService.ACCESS_KEY = urlKey;
+        try {
+          window.localStorage.setItem('gtlweather_access_key', urlKey);
+        } catch {
+          // Ignore storage errors in restricted browsing modes
+        }
+      } else if (storedKey) {
+        this.ecowittApiService.ACCESS_KEY = storedKey;
       }
 
-      //get the time option from the url parameter timeOption
-      if (this.router.url.includes('timeOption')) {
-        this.selectedTimeOption = this.router.url.split('timeOption=')[1].split('&')[0];
+      const urlTimeOption = (searchParams.get('timeOption') || '').trim();
+      if (urlTimeOption && this.timeOptions.includes(urlTimeOption)) {
+        this.selectedTimeOption = urlTimeOption;
       } else {
         this.selectedTimeOption = this.defaultSelectedTimeOption;
       }
 
-      //if we have the app and api keys, then we can get the data
-      if (this.ecowittApiService.API_KEY && this.ecowittApiService.APPLICATION_KEY) {
+      if (this.ecowittApiService.ACCESS_KEY) {
+        this.accessDenied = false;
         this.getNewestWeatherReading.emit(true);
+      } else {
+        this.fetchingData = false;
+        this.accessDenied = true;
       }
     });
 
-    //allow the apiKey and appKey to be set via url parameters
-    
-
     this.getNewestWeatherReading.subscribe(() => {
-      this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getDevices(), {}).subscribe((devices: any) => {
-        console.log("devices", devices);
-        if (devices.data && devices.data.list && devices.data.list.length > 0) {
-          devices.data.list.forEach((device: any) => {
-            this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getDeviceDetail(device.mac), {}).subscribe((detail: any) => {
-              console.log("device detial", detail);
-              if (detail && detail.data && detail.data.last_update) {
-                let deviceList: deviceMetrics[] = [];
-                Object.keys(detail.data.last_update).forEach((sensor: string) => { 
-                  Object.keys(detail.data.last_update[sensor]).forEach((measurement: string) => {
-                    deviceList.push({
-                      sensor: sensor,
-                      measurement: measurement,
-                      value: detail.data.last_update[sensor][measurement]
+      this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getDevices(), {}).subscribe({
+        next: (devices: any) => {
+          this.accessDenied = false;
+          console.log("devices", devices);
+          if (devices.data && devices.data.list && devices.data.list.length > 0) {
+            devices.data.list.forEach((device: any) => {
+              this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getDeviceDetail(device.mac), {}).subscribe((detail: any) => {
+                console.log("device detial", detail);
+                if (detail && detail.data && detail.data.last_update) {
+                  let deviceList: deviceMetrics[] = [];
+                  Object.keys(detail.data.last_update).forEach((sensor: string) => {
+                    Object.keys(detail.data.last_update[sensor]).forEach((measurement: string) => {
+                      deviceList.push({
+                        sensor: sensor,
+                        measurement: measurement,
+                        value: detail.data.last_update[sensor][measurement]
+                      });
                     });
                   });
-                });
-                console.log("deviceList", deviceList);
-                let sensorString = Object.keys(detail.data.last_update).join(',');
-                console.log("sensorString", sensorString);
-                //get the date now in the format 2022-10-20 23:59:59
-                
-                //perfom the following every 5 minutes
-                this.firstSub.unsubscribe();
-                this.firstSub = timer(0, 1000*60*5).subscribe(() => {
-                  this.fetchingData = true;
-                  let now = new Date();
-                  let nowString = now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate()+' '+now.getHours()+':'+now.getMinutes()+':'+now.getSeconds();
-                  //get the date 24 hours ago in the format 2022-10-20 23:59:59
-                  //get the offset date based on the selected time option, make it customisable by looking at the digit and the unit (h, d, m, y)
-                  let offsetDate = new Date();
-                  let offset = 0;
-                  if (this.selectedTimeOption.includes('h')) {
-                    offset = parseInt(this.selectedTimeOption.split('h')[0]);
-                    offsetDate.setHours(offsetDate.getHours() - offset);
-                  } else if (this.selectedTimeOption.includes('d')) {
-                    offset = parseInt(this.selectedTimeOption.split('d')[0]);
-                    offsetDate.setDate(offsetDate.getDate() - offset);
-                  } else if (this.selectedTimeOption.includes('m')) {
-                    offset = parseInt(this.selectedTimeOption.split('m')[0]);
-                    offsetDate.setMonth(offsetDate.getMonth() - offset);
-                  } else if (this.selectedTimeOption.includes('y')) {
-                    offset = parseInt(this.selectedTimeOption.split('y')[0]);
-                    offsetDate.setFullYear(offsetDate.getFullYear() - offset);
-                  }
-                  
+                  console.log("deviceList", deviceList);
+                  let sensorString = Object.keys(detail.data.last_update).join(',');
+                  console.log("sensorString", sensorString);
 
-                  let offsetDateString = offsetDate.getFullYear()+'-'+(offsetDate.getMonth()+1)+'-'+offsetDate.getDate()+' '+offsetDate.getHours()+':'+offsetDate.getMinutes()+':'+offsetDate.getSeconds();
-                  this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getHistory({
-                    mac: device.mac,
-                    end_date: nowString,
-                    start_date: offsetDateString,
-                    devices: sensorString //'outdoor,indoor.humidity'
-                  }), {}).subscribe((result: any) => {
-                    console.log("history", result);
-                    this.weatherReadings = result;
-                    this.plotChart();
-                  });
-                });
-
-                this.secondSub.unsubscribe();
-                this.secondSub = timer(500, 1000*30).subscribe(() => {
-                  let newDate: Date;
-                  
-                  this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getRealtime({
-                    mac: device.mac,
-                    devices: sensorString //'outdoor,indoor.humidity'
-                  }), {}).subscribe((result: any) => {
-                    //console.log("realtime 1", result);
-                    if (result && result.data) {
-                      Object.keys(result.data).forEach((sensor: string) => {
-                        this.types.forEach(type => {
-                          if (result.data[sensor][type]) {
-                            if (!newDate) newDate = new Date(result.data[sensor][type].time*1000);
-                            let label = (this.sensorMappings[sensor] || sensor)+' '+type;
-                            this.realTime[label] = result.data[sensor][type];
-                            //add this realtime reading to the chart
-                            if (this.weatherReadings?.data[sensor][type]) {
-                              this.weatherReadings.data[sensor][type].list[result.data[sensor][type].time] = result.data[sensor][type].value;
-                            }
-                          }
-                        });
-                      });
+                  //perform the following every 5 minutes
+                  this.firstSub.unsubscribe();
+                  this.firstSub = timer(0, 1000*60*5).subscribe(() => {
+                    this.fetchingData = true;
+                    let now = new Date();
+                    let nowString = now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate()+' '+now.getHours()+':'+now.getMinutes()+':'+now.getSeconds();
+                    let offsetDate = new Date();
+                    let offset = 0;
+                    if (this.selectedTimeOption.includes('h')) {
+                      offset = parseInt(this.selectedTimeOption.split('h')[0]);
+                      offsetDate.setHours(offsetDate.getHours() - offset);
+                    } else if (this.selectedTimeOption.includes('d')) {
+                      offset = parseInt(this.selectedTimeOption.split('d')[0]);
+                      offsetDate.setDate(offsetDate.getDate() - offset);
+                    } else if (this.selectedTimeOption.includes('m')) {
+                      offset = parseInt(this.selectedTimeOption.split('m')[0]);
+                      offsetDate.setMonth(offsetDate.getMonth() - offset);
+                    } else if (this.selectedTimeOption.includes('y')) {
+                      offset = parseInt(this.selectedTimeOption.split('y')[0]);
+                      offsetDate.setFullYear(offsetDate.getFullYear() - offset);
                     }
-                    this.lastRealtimeUpdate = newDate;
-                    if (this.weatherReadings) this.plotChart();
+
+                    let offsetDateString = offsetDate.getFullYear()+'-'+(offsetDate.getMonth()+1)+'-'+offsetDate.getDate()+' '+offsetDate.getHours()+':'+offsetDate.getMinutes()+':'+offsetDate.getSeconds();
+                    this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getHistory({
+                      mac: device.mac,
+                      end_date: nowString,
+                      start_date: offsetDateString,
+                      devices: sensorString
+                    }), {}).subscribe((result: any) => {
+                      console.log("history", result);
+                      this.weatherReadings = result;
+                      this.plotChart();
+                    });
                   });
-                });
 
-                this.thirdSub.unsubscribe();
-                this.thirdSub = timer(5000, 1000).subscribe(() => {
-                  //console.log("updating seconds since last update", this.lastRealtimeUpdate);
-                  if (this.lastRealtimeUpdate) this.secondsSinceLastUpdate = this.getSecondsAgo(this.lastRealtimeUpdate);
-                });
+                  this.secondSub.unsubscribe();
+                  this.secondSub = timer(500, 1000*30).subscribe(() => {
+                    let newDate: Date;
 
+                    this.ecowittApiService.executeEcowittApiCall(this.ecowittApiService.getRealtime({
+                      mac: device.mac,
+                      devices: sensorString
+                    }), {}).subscribe((result: any) => {
+                      if (result && result.data) {
+                        Object.keys(result.data).forEach((sensor: string) => {
+                          this.types.forEach(type => {
+                            if (result.data[sensor][type]) {
+                              if (!newDate) newDate = new Date(result.data[sensor][type].time*1000);
+                              let label = (this.sensorMappings[sensor] || sensor)+' '+type;
+                              this.realTime[label] = result.data[sensor][type];
+                              if (this.weatherReadings?.data[sensor][type]) {
+                                this.weatherReadings.data[sensor][type].list[result.data[sensor][type].time] = result.data[sensor][type].value;
+                              }
+                            }
+                          });
+                        });
+                      }
+                      this.lastRealtimeUpdate = newDate;
+                      if (this.weatherReadings) this.plotChart();
+                    });
+                  });
 
-              }
+                  this.thirdSub.unsubscribe();
+                  this.thirdSub = timer(5000, 1000).subscribe(() => {
+                    if (this.lastRealtimeUpdate) this.secondsSinceLastUpdate = this.getSecondsAgo(this.lastRealtimeUpdate);
+                  });
+
+                }
+              });
             });
-          });
+          }
+        },
+        error: (err: any) => {
+          this.fetchingData = false;
+          if (err && err.status === 401) {
+            this.accessDenied = true;
+            this.ecowittApiService.ACCESS_KEY = '';
+            try {
+              window.localStorage.removeItem('gtlweather_access_key');
+            } catch {
+              // Ignore storage errors
+            }
+          }
         }
       });
     });
@@ -243,11 +255,7 @@ export class AppComponent implements OnInit{
   }
 
   appKeySubmit() {
-    this.ecowittApiService.API_KEY = this.appKeysForm.get('apiKey')?.value;
-    this.ecowittApiService.APPLICATION_KEY = this.appKeysForm.get('appKey')?.value;
-    document.cookie = "gtlweatherapp_api_key="+this.ecowittApiService.API_KEY;
-    document.cookie = "gtlweatherapp_app_key="+this.ecowittApiService.APPLICATION_KEY;
-    this.getNewestWeatherReading.emit(true);
+    // Access is provided via private URL key
   }
 
   plotChart() {

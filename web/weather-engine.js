@@ -137,6 +137,35 @@
     return d.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   }
 
+  /**
+   * Astronomical solar position for 72 Broad Gully Rd, Diamond Creek (-37.673, 145.158).
+   * Pure UTC math so sunrise/sunset, elevation, and arc position are exact year-round.
+   */
+  function getSolarPosition(tsSec, lat = -37.673, lon = 145.158) {
+    const RAD = Math.PI / 180;
+    const DEG = 180 / Math.PI;
+    const n = tsSec / 86400 + 2440587.5 - 2451545.0;
+    const L = ((280.460 + 0.9856474 * n) % 360 + 360) % 360;
+    const g = ((357.528 + 0.9856003 * n) % 360 + 360) % 360;
+    const lam = L + 1.915 * Math.sin(g * RAD) + 0.020 * Math.sin(2 * g * RAD);
+    const eps = 23.439 - 0.0000004 * n;
+    const sinDec = Math.sin(eps * RAD) * Math.sin(lam * RAD);
+    const dec = Math.asin(sinDec);
+    const ra = Math.atan2(Math.cos(eps * RAD) * Math.sin(lam * RAD), Math.cos(lam * RAD)) * DEG;
+    const gmst = ((280.46061837 + 360.98564736629 * n) % 360 + 360) % 360;
+    const ha = ((gmst + lon - ra) % 360 + 540) % 360 - 180;
+    const sinEl = Math.sin(lat * RAD) * sinDec + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha * RAD);
+    const elev = Math.asin(Math.max(-1, Math.min(1, sinEl))) * DEG;
+    const cosHa0 = Math.max(-1, Math.min(1, (Math.sin(-0.833 * RAD) - Math.sin(lat * RAD) * sinDec) / (Math.cos(lat * RAD) * Math.cos(dec))));
+    const ha0 = Math.acos(cosHa0) * DEG;
+    const dayFrac = ha0 > 0 ? (ha + ha0) / (2 * ha0) : 0.5;
+    const nightSpan = 360 - 2 * ha0;
+    const nightDelta = ha >= ha0 ? (ha - ha0) : (ha + 360 - ha0);
+    const nightFrac = nightSpan > 0 ? Math.max(0, Math.min(1, nightDelta / nightSpan)) : 0.5;
+    const clearSkySolar = elev > 0 ? Math.round(980 * Math.pow(Math.sin(elev * RAD), 1.15)) : 0;
+    return { elev, dayFrac, nightFrac, clearSkySolar, isSunUp: elev > -0.833 };
+  }
+
   class WeatherEngine {
     constructor(options = {}) {
       this.apiBase = options.apiBase || '/api/ecowitt.php';
@@ -407,11 +436,13 @@
       };
 
       // Atmosphere mood (for Live Sky Engine)
+      const sunNow = getSolarPosition(latestReadingTs || nowSec);
       let skyMode = 'clear-day';
       if (rain.rate > 0.2) skyMode = 'rain';
-      else if ((solar ?? 0) < 12) skyMode = 'night';
+      else if (!sunNow.isSunUp && (solar ?? 0) < 12) skyMode = sunNow.elev > -6 ? 'twilight' : 'night';
+      else if (sunNow.elev <= 14) skyMode = 'golden-hour';
       else if ((zones[0].temp ?? 20) >= 29 && (solar ?? 0) >= 350) skyMode = 'hot-sun';
-      else if ((solar ?? 0) < 220) skyMode = 'cloudy';
+      else if (sunNow.clearSkySolar > 150 && (solar ?? 0) < sunNow.clearSkySolar * 0.4) skyMode = 'cloudy';
 
       // Smart Insights
       const outdoor = zones.find(z => z.id === 'outdoor');
@@ -618,6 +649,7 @@
     formatShortTime,
     formatFullTime,
     formatCompactTime,
+    getSolarPosition,
     getTableIndices,
     buildSparklineSVG,
   };

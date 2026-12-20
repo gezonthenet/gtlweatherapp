@@ -1,5 +1,10 @@
 Options -Indexes
 
+# Block direct web access to dotfiles (.htaccess, .ftp-deploy-*-state.json, .ftpquota, etc.)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
 <IfModule mod_headers.c>
   Header always set X-Robots-Tag "noindex, nofollow, noarchive"
   Header always set Referrer-Policy "no-referrer"
@@ -15,6 +20,6 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # SPA fallback for Angular routes
+  # SPA fallback
   RewriteRule ^ index.html [L]
 </IfModule>

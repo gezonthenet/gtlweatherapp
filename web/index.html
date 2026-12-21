@@ -519,10 +519,13 @@
 
               <!-- Outdoor Station -->
               <g class="room-group" data-room="outdoor">
-                <rect class="room-outline" x="12" y="64" width="176" height="104" rx="12" fill="#f97316" stroke="rgba(255,255,255,0.75)" stroke-width="1.8" id="fill-outdoor" style="transition: fill 0.25s;" />
-                <text x="24" y="90" fill="#fff" font-size="16" font-weight="800">OUTDOOR</text>
-                <text x="176" y="90" text-anchor="end" fill="#fff" font-size="22" font-weight="700" font-family="JetBrains Mono" id="txt-outdoor-h">--%</text>
-                <text x="100" y="150" text-anchor="middle" fill="#fff" font-size="48" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-t">--°</text>
+                <rect class="room-outline" x="12" y="50" width="176" height="122" rx="12" fill="#f97316" stroke="rgba(255,255,255,0.75)" stroke-width="1.8" id="fill-outdoor" style="transition: fill 0.25s;" />
+                <text x="22" y="74" fill="#fff" font-size="15.5" font-weight="800">OUTDOOR</text>
+                <text x="178" y="74" text-anchor="end" fill="#fff" font-size="21" font-weight="700" font-family="JetBrains Mono" id="txt-outdoor-h">--%</text>
+                <text x="100" y="126" text-anchor="middle" fill="#fff" font-size="48" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-t">--°</text>
+                <rect x="19" y="138" width="162" height="27" rx="7" fill="rgba(0,0,0,0.28)" />
+                <text x="26" y="157" fill="#fef08a" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-hi">↑--°</text>
+                <text x="174" y="157" text-anchor="end" fill="#bae6fd" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-lo">↓--°</text>
               </g>
 
               <!-- Standalone 10m2 Office (Pitched Gable Roof) -->
@@ -669,7 +672,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261220d"></script>
+  <script src="weather-engine.js?v=20261221a"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -767,6 +770,8 @@
         svgWind: $('svgWind'),
         hudWindBg: $('hudWindBg'),
         hudSolarBg: $('hudSolarBg'),
+        outdoorHi: $('txt-outdoor-hi'),
+        outdoorLo: $('txt-outdoor-lo'),
       };
       const zoneDom = Object.fromEntries(W.ZONES.map(z => [z.id, {
         fill: $(`fill-${z.id}`),
@@ -1390,6 +1395,10 @@
           if (zd.t) zd.t.textContent = z.temp !== null ? `${z.temp.toFixed(1)}°` : '--°';
           if (zd.h) zd.h.textContent = z.humidity !== null ? `${z.humidity}%` : '--%';
         });
+
+        const dayExt = snap ? snap.dayOutdoor : s.todayOutdoor;
+        if (dom.outdoorHi) dom.outdoorHi.textContent = dayExt?.max != null ? `↑${dayExt.max.toFixed(1)}°` : '↑--°';
+        if (dom.outdoorLo) dom.outdoorLo.textContent = dayExt?.min != null ? `↓${dayExt.min.toFixed(1)}°` : '↓--°';
 
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0 };
         const isMultiDay = s.rangeId !== '6h' && s.rangeId !== '24h';

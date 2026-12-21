@@ -293,40 +293,54 @@
 
     .chart-box { height: 210px; position: relative; }
 
-    .mob-play-chart { display: none; }
-    .mobile-nav { display: none; }
+    .mob-play-chart { display: none; position: relative; }
+    .chart-max-btn {
+      position: absolute; top: 6px; left: 7px; z-index: 6;
+      width: 30px; height: 28px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--panel); color: var(--cyan);
+      display: grid; place-items: center; cursor: pointer; font-size: 14px; font-weight: 800; line-height: 1;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .chart-max-btn:hover { background: var(--cyan); color: #ffffff; border-color: var(--cyan); }
+    .chart-close-btn { display: none; }
 
     @media (max-width: 1120px) {
       .main-grid { grid-template-columns: 1fr; }
       .tbl-wrap { height: 320px; }
     }
 
-    /* ===== ZERO-SCROLL MOBILE 4D POCKET HOUSE (WITH NATIVE PULL-TO-REFRESH) ===== */
+    /* ===== MOBILE 4D POCKET HOUSE (SCROLL DOWN FOR TABLE, EXPAND FOR FULL CHARTS) ===== */
     @media (max-width: 720px) {
-      html { height: 100dvh; overscroll-behavior-y: auto; }
-      body { min-height: 0; height: 100dvh; overscroll-behavior-y: auto; }
+      html, body { height: auto; min-height: 100dvh; overscroll-behavior-y: auto; }
+      body.charts-open { overflow: hidden; }
       .shell {
-        height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px));
-        padding: 6px 7px 5px;
-        display: flex; flex-direction: column; overflow: hidden;
+        padding: 6px 7px calc(14px + env(safe-area-inset-bottom, 0px));
+        display: flex; flex-direction: column; gap: 8px;
       }
-      .topbar { padding: 6px 8px; margin-bottom: 5px; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+      .topbar { padding: 6px 8px; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; }
       .live-pill { padding: 6px 10px; font-size: 11.5px; }
       .seg button { padding: 6px 7.5px; font-size: 11.5px; }
       .hide-mob { display: none !important; }
 
-      .main-grid { display: contents; }
+      .main-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 0; }
       .panel { padding: 6px 7px; border-radius: 11px; }
       .phead { font-size: 11px; margin-bottom: 5px; }
 
-      [data-msec] { display: none !important; }
-      body[data-mtab="house"] [data-msec="house"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; gap: 5px; overflow: hidden; }
-      body[data-mtab="table"] [data-msec="table"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
-      body[data-mtab="charts"] [data-msec="charts"] { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+      [data-msec="house"] { display: flex; flex-direction: column; gap: 5px; }
+      [data-msec="table"] { display: flex; flex-direction: column; }
+      [data-msec="charts"] { display: none; }
+      body.charts-open [data-msec="charts"] {
+        display: flex; flex-direction: column;
+        position: fixed; inset: 0; z-index: 160; border-radius: 0; border: none;
+        padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: var(--panel);
+      }
+      body.charts-open [data-msec="charts"] .phead { flex-wrap: wrap; gap: 6px; }
+      body.charts-open .chart-close-btn { display: grid; place-items: center; }
 
       .house-stage, .house-foot { flex-shrink: 0; }
       .mob-play-chart {
-        display: flex !important; flex-direction: column; flex: 1; min-height: 88px; overflow: hidden;
+        display: flex !important; flex-direction: column; height: clamp(195px, 26dvh, 245px); overflow: hidden;
         background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px 3px;
       }
       .mob-play-wrap { flex: 1; min-height: 0; position: relative; }
@@ -345,30 +359,14 @@
 
       .ins-bar { display: none; }
 
-      .tbl-wrap { flex: 1; height: auto; min-height: 0; }
+      .tbl-wrap { height: auto; max-height: 68dvh; }
       table { font-size: 12px; }
       th, td { padding: 6px 5px; }
       .chart-box { flex: 1; height: auto; min-height: 0; }
-
-      .mobile-nav {
-        display: grid; grid-template-columns: repeat(3, 1fr);
-        position: fixed; left: 7px; right: 7px; bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-        height: 54px; z-index: 50;
-        background: rgba(11, 17, 32, 0.96); border: 1px solid var(--border);
-        border-radius: 14px; padding: 4px; backdrop-filter: blur(16px);
-      }
-      html[data-theme="light"] .mobile-nav { background: rgba(250, 247, 240, 0.96); }
-      .mobile-nav button {
-        border: none; background: transparent; color: var(--muted); border-radius: 10px;
-        font: 700 12px/1.15 'JetBrains Mono', monospace;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
-      }
-      .mobile-nav button span { font-size: 15px; line-height: 1; }
-      .mobile-nav button.active { background: rgba(34,211,238,0.18); color: var(--cyan); }
     }
   </style>
 </head>
-<body data-mtab="house">
+<body>
   <!-- PRIVATE ACCESS GATE -->
   <div id="accessGate">
     <div class="gate-box">
@@ -539,8 +537,8 @@
                 <text x="146" y="362" text-anchor="end" fill="#fff" font-size="20" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-h">--%</text>
                 <text x="83" y="426" text-anchor="middle" fill="#fff" font-size="43" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-t">--°</text>
                 <rect x="17" y="448" width="132" height="34" rx="7" fill="rgba(0,0,0,0.26)" />
-                <text x="22" y="471" fill="#fef08a" font-size="15.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-hi">↑--°</text>
-                <text x="144" y="471" text-anchor="end" fill="#bae6fd" font-size="15.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-lo">↓--°</text>
+                <text x="22" y="471" fill="#fef08a" font-size="14.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-hi">↑--°</text>
+                <text x="144" y="471" text-anchor="end" fill="#bae6fd" font-size="14.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-lo">↓--°</text>
               </g>
 
               <!-- Main House (Clean Pitched Roof) -->
@@ -641,6 +639,7 @@
 
         <!-- MOBILE LIVE PLAYHEAD MINI-CHART -->
         <div class="mob-play-chart">
+          <button class="chart-max-btn" id="mobChartMaxBtn" type="button" title="Maximize charts" aria-label="Maximize charts">⤢</button>
           <div class="mob-play-wrap"><canvas id="mobPlayChart"></canvas></div>
         </div>
 
@@ -674,11 +673,11 @@
       </div>
     </div>
 
-    <!-- BOTTOM: SYNCHRONIZED PLAYHEAD CHART -->
+    <!-- BOTTOM: SYNCHRONIZED PLAYHEAD CHART (FULL-SCREEN OVERLAY ON MOBILE WHEN MAXIMIZED) -->
     <div class="panel" data-msec="charts">
       <div class="phead">
         <span id="chartTitle">All Zones — Temp (°C) + Rain (mm) · Click to time-travel</span>
-        <div style="display:flex; gap:6px; align-items:center;">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <button class="btn" id="resetFocus" style="display:none; padding:4px 8px;">Show All</button>
           <div class="seg">
             <button class="active" data-cm="temp">Temp</button>
@@ -687,6 +686,7 @@
             <button data-cm="atmo">Solar</button>
             <button data-cm="wind">Wind</button>
           </div>
+          <button class="rain-close chart-close-btn" id="closeChartsBtn" type="button" title="Close full charts" aria-label="Close">✕</button>
         </div>
       </div>
       <div class="chart-box"><canvas id="mainChart"></canvas></div>
@@ -697,12 +697,6 @@
   <div id="rainModal" role="dialog" aria-modal="true" aria-label="Rain Journal">
     <div class="rain-sheet" id="rainSheet"></div>
   </div>
-
-  <nav class="mobile-nav">
-    <button class="active" data-mt="house"><span>⌂</span>4D House</button>
-    <button data-mt="table"><span>▤</span>Table</button>
-    <button data-mt="charts"><span>∿</span>Charts</button>
-  </nav>
 
   <script src="weather-engine.js?v=20261221d"></script>
   <script>
@@ -805,6 +799,8 @@
         svgRainFill: $('svgRainFill'),
         txtRainDaily: $('txt-rain-daily'),
         txtRainRate: $('txt-rain-rate'),
+        mobChartMaxBtn: $('mobChartMaxBtn'),
+        closeChartsBtn: $('closeChartsBtn'),
       };
       const zoneDom = Object.fromEntries(W.ZONES.map(z => [z.id, {
         fill: $(`fill-${z.id}`),
@@ -972,16 +968,21 @@
         const tr = e.target.closest('tbody tr[data-idx]');
         if (tr) jumpToIndex(Number(tr.dataset.idx), true);
       };
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && dom.rainModal.classList.contains('open')) closeRainModal();
-      });
-
-      function switchMTab(t) {
-        document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('active', x.dataset.mt === t));
-        document.body.setAttribute('data-mtab', t);
-        if ((t === 'charts' || t === 'house') && engine.state) setTimeout(() => renderChart(engine.state), 40);
+      function openChartsOverlay() {
+        document.body.classList.add('charts-open');
+        if (engine.state) setTimeout(() => renderChart(engine.state), 40);
       }
-      document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => switchMTab(b.dataset.mt));
+      function closeChartsOverlay() {
+        document.body.classList.remove('charts-open');
+        if (engine.state) setTimeout(() => renderChart(engine.state), 40);
+      }
+      if (dom.mobChartMaxBtn) dom.mobChartMaxBtn.onclick = openChartsOverlay;
+      if (dom.closeChartsBtn) dom.closeChartsBtn.onclick = closeChartsOverlay;
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (dom.rainModal.classList.contains('open')) closeRainModal();
+        else if (document.body.classList.contains('charts-open')) closeChartsOverlay();
+      });
 
       function renderAll(s, meta = {}) {
         if (meta.realtimeOnly) {
@@ -1041,7 +1042,10 @@
         highlightActiveTableRow();
         if (chart) chart.draw();
         if (mobChart) mobChart.draw();
-        if (goHouse && window.innerWidth <= 720) switchMTab('house');
+        if (goHouse && window.innerWidth <= 720) {
+          if (document.body.classList.contains('charts-open')) closeChartsOverlay();
+          window.scrollTo?.({ top: 0, behavior: 'smooth' });
+        }
       }
 
       const rainModal = dom.rainModal;
@@ -1312,7 +1316,7 @@
           chartMode = 'rain';
           document.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('active', x.dataset.cm === 'rain'));
           if (window.innerWidth <= 720) {
-            switchMTab('charts');
+            openChartsOverlay();
           } else {
             if (engine.state) renderChart(engine.state);
             document.querySelector('[data-msec="charts"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

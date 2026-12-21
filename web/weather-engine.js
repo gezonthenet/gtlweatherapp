@@ -148,6 +148,11 @@
     return FMT_FULL.format(new Date(tsSec * 1000));
   }
 
+  function dayKeyOf(tsSec) {
+    const d = new Date(tsSec * 1000);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
   /**
    * Astronomical solar position for local weather station coordinates (-37.673, 145.158).
    * Pure UTC math so sunrise/sunset, elevation, and arc position are exact year-round.
@@ -426,10 +431,6 @@
       const rainYearlyRaw = extractSeries(rainGrp, 'yearly', convertRainToMm);
 
       const hasPos = (arr) => arr.some(v => v !== null && v > 0);
-      const dayKeyOf = (tsSec) => {
-        const d = new Date(tsSec * 1000);
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      };
 
       const rainStepVals = new Array(timestamps.length).fill(0);
       const rainDailyVals = new Array(timestamps.length).fill(0);

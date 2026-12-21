@@ -672,7 +672,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261221a"></script>
+  <script src="weather-engine.js?v=20261221b"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -843,7 +843,7 @@
       };
 
       const tmSlider = dom.tmSlider;
-      tmSlider.oninput = () => {
+      function handleScrubInput() {
         stopPlay();
         if (!engine.state) return;
         const v = Number(tmSlider.value);
@@ -856,7 +856,9 @@
           if (chart) chart.draw();
           if (mobChart) mobChart.draw();
         });
-      };
+      }
+      tmSlider.oninput = handleScrubInput;
+      tmSlider.onchange = handleScrubInput;
 
       function stopPlay() {
         if (playTimer) { clearInterval(playTimer); playTimer = null; }
@@ -953,9 +955,15 @@
           if (dom.rainModal.classList.contains('open') && !rainLoading) renderRainModal();
           return;
         }
+        const maxIdx = Math.max(0, s.timestamps.length - 1);
         tmSlider.min = '0';
-        tmSlider.max = String(Math.max(0, s.timestamps.length - 1));
-        if (scrubIdx === null) tmSlider.value = tmSlider.max;
+        tmSlider.max = String(maxIdx);
+        if (scrubIdx === null) {
+          tmSlider.value = String(maxIdx);
+        } else {
+          scrubIdx = Math.min(scrubIdx, maxIdx);
+          tmSlider.value = String(scrubIdx);
+        }
         dom.tmStart.textContent = s.timestamps.length ? W.formatCompactTime(s.timestamps[0], s.rangeId) : '--';
         renderSnapshot();
         renderTable(s);
@@ -1252,6 +1260,7 @@
         const s = engine.state; if (!s) return;
         const isLive = scrubIdx === null;
         const snap = isLive ? null : engine.getSnapshotAt(scrubIdx);
+        if (!isLive && !snap) return;
         const zones = isLive ? s.zones : snap.zones;
         const ts = isLive ? (s.latestReadingTs || s.timestamps[s.timestamps.length - 1]) : snap.ts;
         const inst = isLive ? s.instruments : {
@@ -1425,7 +1434,7 @@
         const liv = zones.find(z => z.id === 'indoor');
         const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
         const dung = zones.find(z => z.id === 'temp_and_humidity_ch3');
-        const diff = (out?.temp !== null && liv?.temp !== null) ? +(out.temp - liv.temp).toFixed(1) : null;
+        const diff = (out?.temp != null && liv?.temp != null) ? +(out.temp - liv.temp).toFixed(1) : null;
         const ccStatus = diff === null ? 'neutral' : (diff <= -1 ? 'good' : (diff >= 2 ? 'hot' : 'neutral'));
         const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
         const ccSub = diff !== null ? `Out ${out.temp}° / ${liv.temp}°` : '--';

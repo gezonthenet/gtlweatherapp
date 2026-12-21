@@ -127,7 +127,7 @@
       color: var(--muted); margin-bottom: 8px;
     }
 
-    .main-grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .main-grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 10px; margin-bottom: 10px; align-items: start; }
 
     .house-svg { width: 100%; height: auto; display: block; border-radius: 10px; }
     .room-group { cursor: pointer; transition: filter 0.15s; }
@@ -281,11 +281,11 @@
     .ins-chip span { font: 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .tbl-hint { font: 11.5px/1.2 'JetBrains Mono', monospace; color: var(--cyan); margin-bottom: 6px; }
-    .tbl-wrap { height: 472px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
+    .tbl-wrap { height: auto; overflow-x: auto; overflow-y: visible; border: 1px solid var(--border); border-radius: 9px; }
     table { width: 100%; border-collapse: collapse; font: 12px/1.35 'JetBrains Mono', monospace; }
     th, td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 2; color: var(--muted); }
-    thead th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-size: 10.5px; z-index: 3; }
+    th:first-child, td:first-child { text-align: left; background: var(--panel); color: var(--muted); }
+    thead th { background: var(--panel2); color: var(--muted); font-size: 10.5px; }
     tbody tr { cursor: pointer; transition: background 0.12s; }
     tbody tr:hover { background: rgba(34,211,238,0.11); }
     tbody tr.active-row { background: rgba(34,211,238,0.22) !important; outline: 1px solid var(--cyan); }
@@ -306,7 +306,6 @@
 
     @media (max-width: 1120px) {
       .main-grid { grid-template-columns: 1fr; }
-      .tbl-wrap { height: 320px; }
     }
 
     /* ===== MOBILE 4D POCKET HOUSE (SCROLL DOWN FOR TABLE, EXPAND FOR FULL CHARTS) ===== */
@@ -359,7 +358,7 @@
 
       .ins-bar { display: none; }
 
-      .tbl-wrap { height: auto; max-height: 68dvh; }
+      .tbl-wrap { height: auto; max-height: none; overflow-x: auto; overflow-y: visible; }
       table { font-size: 12px; }
       th, td { padding: 6px 5px; }
       .chart-box { flex: 1; height: auto; min-height: 0; }
@@ -655,9 +654,9 @@
           <span>Exact Historical Table</span>
           <div style="display:flex; gap:5px; align-items:center;">
             <div class="seg">
-              <button class="active" data-step="60">1h</button>
+              <button data-step="60">1h</button>
               <button data-step="30">30m</button>
-              <button data-step="15">15m</button>
+              <button class="active" data-step="15">15m</button>
               <button data-step="5">5m</button>
             </div>
             <div class="seg">
@@ -749,7 +748,7 @@
       let playTimer = null;
       let focusRoom = null;
       let chartMode = 'temp';
-      let stepMins = 60;
+      let stepMins = 15;
       let colMode = 'temp';
       let rainPreview = false;
       let isManualSync = false;

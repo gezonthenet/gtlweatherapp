@@ -104,29 +104,59 @@
     return { label: 'Extreme', color: '#a855f7', advice: 'Avoid direct midday sun' };
   }
 
+  const TEMP_COLOR_STOPS = [
+    [10, 56, 189, 248],
+    [18, 20, 184, 166],
+    [22.5, 34, 197, 94],
+    [26.5, 245, 158, 11],
+    [31, 249, 115, 22],
+    [37, 239, 68, 68],
+  ];
+
   function tempToColor(tempC) {
-    if (tempC === null) return '#475569';
+    if (tempC === null || !Number.isFinite(tempC)) return 'rgb(71,85,105)';
     // Smooth perceptual palette: 10°C deep blue -> 18°C cool teal -> 23°C emerald -> 27°C amber -> 33°C+ coral-red
-    const stops = [
-      [10, [56, 189, 248]],
-      [18, [20, 184, 166]],
-      [22.5, [34, 197, 94]],
-      [26.5, [245, 158, 11]],
-      [31, [249, 115, 22]],
-      [37, [239, 68, 68]],
-    ];
-    if (tempC <= stops[0][0]) return `rgb(${stops[0][1].join(',')})`;
-    if (tempC >= stops[stops.length - 1][0]) return `rgb(${stops[stops.length - 1][1].join(',')})`;
-    for (let i = 0; i < stops.length - 1; i++) {
-      const [t0, c0] = stops[i];
-      const [t1, c1] = stops[i + 1];
-      if (tempC >= t0 && tempC <= t1) {
-        const f = (tempC - t0) / (t1 - t0);
-        const rgb = c0.map((v, idx) => Math.round(v + (c1[idx] - v) * f));
-        return `rgb(${rgb.join(',')})`;
+    const first = TEMP_COLOR_STOPS[0];
+    if (tempC <= first[0]) return `rgb(${first[1]},${first[2]},${first[3]})`;
+    const last = TEMP_COLOR_STOPS[TEMP_COLOR_STOPS.length - 1];
+    if (tempC >= last[0]) return `rgb(${last[1]},${last[2]},${last[3]})`;
+    for (let i = 0; i < TEMP_COLOR_STOPS.length - 1; i++) {
+      const s0 = TEMP_COLOR_STOPS[i];
+      const s1 = TEMP_COLOR_STOPS[i + 1];
+      if (tempC >= s0[0] && tempC <= s1[0]) {
+        const f = (tempC - s0[0]) / (s1[0] - s0[0]);
+        const r = Math.round(s0[1] + (s1[1] - s0[1]) * f);
+        const g = Math.round(s0[2] + (s1[2] - s0[2]) * f);
+        const b = Math.round(s0[3] + (s1[3] - s0[3]) * f);
+        return `rgb(${r},${g},${b})`;
       }
     }
-    return '#f59e0b';
+    return 'rgb(245,158,11)';
+  }
+
+  function arrMinMax(arr) {
+    let min = Infinity, max = -Infinity, count = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (v !== null && Number.isFinite(v)) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+        count++;
+      }
+    }
+    return count ? { min, max, count } : null;
+  }
+
+  function arrMax(arr) {
+    let max = -Infinity, found = false;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (v !== null && Number.isFinite(v)) {
+        if (v > max) max = v;
+        found = true;
+      }
+    }
+    return found ? max : null;
   }
 
   const FMT_TIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
@@ -135,6 +165,8 @@
   const FMT_WD_DAY_MON = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short' });
   const FMT_WD_DAY = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric' });
   const FMT_WD = new Intl.DateTimeFormat([], { weekday: 'short' });
+  const FMT_MON = new Intl.DateTimeFormat([], { month: 'short' });
+  const FMT_MON_YR = new Intl.DateTimeFormat([], { month: 'short', year: '2-digit' });
   const FMT_FULL = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
   function formatShortTime(tsSec, rangeId) {
@@ -146,6 +178,14 @@
 
   function formatFullTime(tsSec) {
     return FMT_FULL.format(new Date(tsSec * 1000));
+  }
+
+  function formatMonthShort(tsSec) {
+    return FMT_MON.format(new Date(tsSec * 1000));
+  }
+
+  function formatMonthYear(tsSec) {
+    return FMT_MON_YR.format(new Date(tsSec * 1000));
   }
 
   function dayKeyOf(tsSec) {
@@ -228,6 +268,7 @@
       this.lastHistoryAt = 0;
       this._visHandler = null;
       this.todayExtremes = null;
+      this._histParseCache = new WeakMap();
     }
 
     onUpdate(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -247,7 +288,17 @@
       let lastJson = null;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const res = await fetch(`${this.apiBase}?${qs}`, { headers, signal });
+        let res, json;
+        try {
+          res = await fetch(`${this.apiBase}?${qs}`, { headers, signal });
+        } catch (err) {
+          if (err?.name === 'AbortError' || signal?.aborted) throw err;
+          if (attempt < maxRetries) {
+            await sleepAbortable(1150 * (attempt + 1), signal);
+            continue;
+          }
+          throw err;
+        }
         if (res.status === 401 || res.status === 403 || res.status === 400) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -258,7 +309,16 @@
           }
           throw new Error(`HTTP ${res.status}`);
         }
-        const json = await res.json();
+        try {
+          json = await res.json();
+        } catch (err) {
+          if (err?.name === 'AbortError' || signal?.aborted) throw err;
+          if (attempt < maxRetries) {
+            await sleepAbortable(1150 * (attempt + 1), signal);
+            continue;
+          }
+          throw err;
+        }
         lastJson = json;
         const apiErr = json && json.code !== undefined && Number(json.code) !== 0;
         const emptyHist = isHist && !hasHistoryPoints(json?.data);
@@ -495,8 +555,12 @@
       this.emitState({ realtimeOnly: true });
     }
 
-    buildState(hist, rt, rangeIdOverride = null) {
-      const activeRangeId = rangeIdOverride || this.rangeId;
+    _parseHistory(hist, activeRangeId) {
+      if (hist && typeof hist === 'object') {
+        const byRange = this._histParseCache.get(hist);
+        if (byRange && byRange.has(activeRangeId)) return byRange.get(activeRangeId);
+      }
+
       // Collect unified sorted numeric timestamps (seconds)
       const tsSet = new Set();
       const addListTs = (obj) => {
@@ -507,11 +571,13 @@
         }
       };
 
-      for (const g of Object.keys(hist)) {
-        const grp = hist[g];
-        if (!grp || typeof grp !== 'object') continue;
-        for (const m of Object.keys(grp)) {
-          addListTs(grp[m]?.list);
+      if (hist && typeof hist === 'object') {
+        for (const g of Object.keys(hist)) {
+          const grp = hist[g];
+          if (!grp || typeof grp !== 'object') continue;
+          for (const m of Object.keys(grp)) {
+            addListTs(grp[m]?.list);
+          }
         }
       }
 
@@ -523,8 +589,7 @@
         const unit = node?.unit || '';
         const values = timestamps.map(ts => {
           const raw = list[String(ts)];
-          const v = transform ? transform(raw, unit) : toNum(raw);
-          return v;
+          return transform ? transform(raw, unit) : toNum(raw);
         });
         return { unit, values };
       };
@@ -625,13 +690,121 @@
         soil: extractSeries('soil_ch1', 'soilmoisture'),
       };
 
+      const zoneHistStats = {};
+      for (const z of ZONES) {
+        const tSeries = extractSeries(z.id, 'temperature').values;
+        const hSeries = extractSeries(z.id, 'humidity').values;
+        series.zones[z.id] = { temp: tSeries, humidity: hSeries };
+        const tailStart = Math.max(0, tSeries.length - 24);
+        const tailLen = tSeries.length - tailStart;
+        let present = 0;
+        for (let i = tailStart; i < tSeries.length; i++) {
+          if (tSeries[i] !== null) present++;
+        }
+        zoneHistStats[z.id] = {
+          tempStats: arrMinMax(tSeries),
+          humStats: arrMinMax(hSeries),
+          tailLen,
+          signalPct: tailLen ? Math.round((present / tailLen) * 100) : null,
+        };
+      }
+
+      const dayMap = new Map();
+      const zoneDailyBase = {};
+      for (const z of ZONES) zoneDailyBase[z.id] = {};
+      let stepWindowSumRaw = 0;
+      for (let i = 0; i < timestamps.length; i++) {
+        const ts = timestamps[i];
+        const dk = dayKeyOf(ts);
+        let entry = dayMap.get(dk);
+        if (!entry) {
+          const d = new Date(ts * 1000);
+          entry = {
+            dateKey: dk,
+            label: FMT_WD_DAY_MON.format(d),
+            shortLabel: FMT_DAY_MON.format(d),
+            weekday: FMT_WD.format(d),
+            ts,
+            peakIdx: i,
+            peakScore: -1,
+            mm: 0,
+            stepSum: 0,
+            maxRate: 0,
+          };
+          dayMap.set(dk, entry);
+        }
+        for (const z of ZONES) {
+          const tv = series.zones[z.id]?.temp?.[i];
+          if (tv !== null && Number.isFinite(tv)) {
+            const zMap = zoneDailyBase[z.id];
+            let ex = zMap[dk];
+            if (!ex) ex = zMap[dk] = { min: tv, max: tv };
+            else {
+              if (tv < ex.min) ex.min = tv;
+              if (tv > ex.max) ex.max = tv;
+            }
+          }
+        }
+        const dailyV = rainDailyVals[i] ?? 0;
+        const stepV = rainStepVals[i] ?? 0;
+        const rateV = rainRateRaw.values[i] ?? 0;
+        stepWindowSumRaw += stepV;
+        if (dailyV > entry.mm) entry.mm = dailyV;
+        entry.stepSum = +(entry.stepSum + stepV).toFixed(2);
+        if (rateV > entry.maxRate) entry.maxRate = rateV;
+        const score = rateV * 10 + stepV * 5 + (dailyV > 0 ? 0.01 : 0);
+        if (score > entry.peakScore) {
+          entry.peakScore = score;
+          entry.peakIdx = i;
+          entry.ts = ts;
+        }
+      }
+
+      const parsed = {
+        timestamps,
+        series,
+        useDailyRaw,
+        zoneHistStats,
+        dayEntries: Array.from(dayMap.values()),
+        zoneDailyBase,
+        stepWindowSum: +stepWindowSumRaw.toFixed(1),
+        maxGustHist: arrMax(series.windGust.values),
+        maxSolarHist: arrMax(series.solar.values),
+        maxUviHist: arrMax(series.uvi.values),
+      };
+
+      if (hist && typeof hist === 'object') {
+        let byRange = this._histParseCache.get(hist);
+        if (!byRange) {
+          byRange = new Map();
+          this._histParseCache.set(hist, byRange);
+        }
+        byRange.set(activeRangeId, parsed);
+      }
+      return parsed;
+    }
+
+    buildState(hist, rt, rangeIdOverride = null) {
+      const activeRangeId = rangeIdOverride || this.rangeId;
+      const {
+        timestamps,
+        series,
+        useDailyRaw,
+        zoneHistStats,
+        dayEntries,
+        zoneDailyBase,
+        stepWindowSum,
+        maxGustHist,
+        maxSolarHist,
+        maxUviHist,
+      } = this._parseHistory(hist, activeRangeId);
+
       const nowSec = Math.floor(Date.now() / 1000);
       let latestReadingTs = 0;
 
       const zones = ZONES.map(z => {
-        const tSeries = extractSeries(z.id, 'temperature').values;
-        const hSeries = extractSeries(z.id, 'humidity').values;
-        series.zones[z.id] = { temp: tSeries, humidity: hSeries };
+        const tSeries = series.zones[z.id].temp;
+        const hStats = zoneHistStats[z.id];
 
         const rtGroup = rt?.[z.id] || {};
         const liveTemp = toNum(rtGroup?.temperature?.value);
@@ -643,12 +816,10 @@
         if (readingTs > latestReadingTs) latestReadingTs = readingTs;
 
         // Stats over window
-        const validTemps = tSeries.filter(v => v !== null);
-        const validHums = hSeries.filter(v => v !== null);
-        const minTemp = validTemps.length ? Math.min(...validTemps) : liveTemp;
-        const maxTemp = validTemps.length ? Math.max(...validTemps) : liveTemp;
-        const minHum = validHums.length ? Math.min(...validHums) : liveHum;
-        const maxHum = validHums.length ? Math.max(...validHums) : liveHum;
+        const minTemp = hStats.tempStats ? hStats.tempStats.min : liveTemp;
+        const maxTemp = hStats.tempStats ? hStats.tempStats.max : liveTemp;
+        const minHum = hStats.humStats ? hStats.humStats.min : liveHum;
+        const maxHum = hStats.humStats ? hStats.humStats.max : liveHum;
 
         // 1-hour delta
         let delta1h = null;
@@ -666,10 +837,7 @@
           }
         }
 
-        // Signal quality (% non-null in last 24 pts)
-        const tail = tSeries.slice(-24);
-        const present = tail.filter(v => v !== null).length;
-        const signalPct = tail.length ? Math.round((present / tail.length) * 100) : (liveTemp !== null ? 100 : 0);
+        const signalPct = hStats.tailLen ? hStats.signalPct : (liveTemp !== null ? 100 : 0);
         const ageSec = readingTs ? Math.max(0, nowSec - readingTs) : null;
 
         return {
@@ -688,8 +856,7 @@
           signalPct,
           ageSec,
           readingTs,
-          sparkline: tSeries.filter((_, idx) => idx % Math.max(1, Math.floor(tSeries.length / 48)) === 0),
-          online: liveTemp !== null || validTemps.length > 0,
+          online: liveTemp !== null || Boolean(hStats.tempStats),
         };
       });
 
@@ -699,16 +866,13 @@
       const windGust = convertWindToKmh(rtWind?.wind_gust?.value, rtWind?.wind_gust?.unit);
       const windDir = toNum(rtWind?.wind_direction?.value);
       const windDirAvg = toNum(rtWind?.['10_minute_average_wind_direction']?.value);
-      const validGusts = series.windGust.values.filter(v => v !== null);
-      const maxGust = validGusts.length ? Math.max(...validGusts) : windGust;
+      const maxGust = maxGustHist !== null ? maxGustHist : windGust;
 
       const rtSolar = rt?.solar_and_uvi || {};
       const solar = toNum(rtSolar?.solar?.value);
       const uvi = toNum(rtSolar?.uvi?.value);
-      const validSolar = series.solar.values.filter(v => v !== null);
-      const maxSolar = validSolar.length ? Math.max(...validSolar) : solar;
-      const validUvi = series.uvi.values.filter(v => v !== null);
-      const maxUvi = validUvi.length ? Math.max(...validUvi) : uvi;
+      const maxSolar = maxSolarHist !== null ? maxSolarHist : solar;
+      const maxUvi = maxUviHist !== null ? maxUviHist : uvi;
 
       const rtPress = rt?.pressure || {};
       const pressure = convertPressureToHpa(rtPress?.relative?.value, rtPress?.relative?.unit);
@@ -741,58 +905,12 @@
         yearly: convertRainToMm(rtRain?.yearly?.value, rtRain?.yearly?.unit) ?? 0,
       };
 
-      // Build daily rainfall buckets, per-zone daily min/max extremes & joyful Rain Summary
+      // Merge live zone temps and any previously observed full-day extremes for today without mutating cached base
       const todayKey = dayKeyOf(nowSec);
-      const dayMap = new Map();
       const zoneDailyExtremes = {};
-      for (const z of ZONES) zoneDailyExtremes[z.id] = {};
-      for (let i = 0; i < timestamps.length; i++) {
-        const ts = timestamps[i];
-        const dk = dayKeyOf(ts);
-        let entry = dayMap.get(dk);
-        if (!entry) {
-          const d = new Date(ts * 1000);
-          entry = {
-            dateKey: dk,
-            label: FMT_WD_DAY_MON.format(d),
-            shortLabel: FMT_DAY_MON.format(d),
-            weekday: FMT_WD.format(d),
-            ts,
-            peakIdx: i,
-            peakScore: -1,
-            mm: 0,
-            stepSum: 0,
-            maxRate: 0,
-            isToday: dk === todayKey,
-          };
-          dayMap.set(dk, entry);
-        }
-        for (const z of ZONES) {
-          const tv = series.zones[z.id]?.temp?.[i];
-          if (tv !== null && Number.isFinite(tv)) {
-            const zMap = zoneDailyExtremes[z.id];
-            let ex = zMap[dk];
-            if (!ex) ex = zMap[dk] = { min: tv, max: tv };
-            else {
-              if (tv < ex.min) ex.min = tv;
-              if (tv > ex.max) ex.max = tv;
-            }
-          }
-        }
-        const dailyV = rainDailyVals[i] ?? 0;
-        const stepV = rainStepVals[i] ?? 0;
-        const rateV = rainRateRaw.values[i] ?? 0;
-        if (dailyV > entry.mm) entry.mm = dailyV;
-        entry.stepSum = +(entry.stepSum + stepV).toFixed(2);
-        if (rateV > entry.maxRate) entry.maxRate = rateV;
-        const score = rateV * 10 + stepV * 5 + (dailyV > 0 ? 0.01 : 0);
-        if (score > entry.peakScore) {
-          entry.peakScore = score;
-          entry.peakIdx = i;
-          entry.ts = ts;
-        }
+      for (const z of ZONES) {
+        zoneDailyExtremes[z.id] = { ...zoneDailyBase[z.id] };
       }
-      // Merge live zone temps and any previously observed full-day extremes for today
       if (!this.todayExtremes || this.todayExtremes.dateKey !== todayKey) {
         this.todayExtremes = { dateKey: todayKey, zones: {} };
       }
@@ -819,12 +937,12 @@
         }
       }
       const todayOutdoor = todayZones.outdoor || { min: null, max: null };
-      const dailyTotals = Array.from(dayMap.values()).map(d => {
+      const dailyTotals = dayEntries.map(d => {
+        const isToday = d.dateKey === todayKey;
         const mm = useDailyRaw ? d.mm : Math.max(d.mm, d.stepSum);
-        const finalMm = d.isToday ? Math.max(mm, rain.daily) : mm;
-        return { ...d, mm: +finalMm.toFixed(1) };
+        const finalMm = isToday ? Math.max(mm, rain.daily) : mm;
+        return { ...d, isToday, mm: +finalMm.toFixed(1) };
       });
-      const stepWindowSum = +rainStepVals.reduce((a, b) => a + (b || 0), 0).toFixed(1);
       const dailyWindowSum = +dailyTotals.reduce((a, d) => a + d.mm, 0).toFixed(1);
       const windowTotal = (activeRangeId === '6h' || activeRangeId === '24h')
         ? +Math.max(stepWindowSum, activeRangeId === '24h' ? rain.daily : rain.hour).toFixed(1)
@@ -1035,28 +1153,6 @@
     }
   }
 
-  /** Helper: build clean inline SVG sparkline path */
-  function buildSparklineSVG(values, color, width = 100, height = 28) {
-    const clean = values.map((v, i) => ({ v, i })).filter(p => p.v !== null);
-    if (clean.length < 2) return '';
-    const min = Math.min(...clean.map(p => p.v));
-    const max = Math.max(...clean.map(p => p.v));
-    const span = max - min || 1;
-    const len = values.length - 1 || 1;
-    const pts = clean.map(p => {
-      const x = (p.i / len) * width;
-      const y = height - 3 - ((p.v - min) / span) * (height - 6);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    const last = clean[clean.length - 1];
-    const lx = ((last.i / len) * width).toFixed(1);
-    const ly = (height - 3 - ((last.v - min) / span) * (height - 6)).toFixed(1);
-    return `<svg viewBox="0 0 ${width} ${height}" class="sparkline-svg" preserveAspectRatio="none">
-      <polyline fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />
-      <circle cx="${lx}" cy="${ly}" r="2.4" fill="${color}" />
-    </svg>`;
-  }
-
   /** Pick clean newest-first row indices spaced by at least stepMinutes (0 = all rows) */
   function getTableIndices(timestamps, stepMinutes = 60) {
     if (!timestamps || !timestamps.length) return [];
@@ -1092,11 +1188,13 @@
     calcDewPoint,
     uvInfo,
     tempToColor,
+    dayKeyOf,
     formatShortTime,
     formatFullTime,
     formatCompactTime,
+    formatMonthShort,
+    formatMonthYear,
     getSolarPosition,
     getTableIndices,
-    buildSparklineSVG,
   };
 })(window);

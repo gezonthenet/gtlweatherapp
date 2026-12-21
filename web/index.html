@@ -170,12 +170,6 @@
       transition: height 0.5s ease;
     }
     .atmo-cell.rain-cell.pouring { border-color: #0284c7; box-shadow: 0 0 0 1px rgba(14,165,233,0.35); }
-    .rain-pill-btn {
-      border: 1px solid rgba(14,165,233,0.42); background: rgba(14,165,233,0.14); color: var(--cyan);
-      border-radius: 99px; padding: 4px 10px; font: 700 11px/1.2 'JetBrains Mono', monospace;
-      cursor: pointer; text-transform: none; letter-spacing: 0.02em;
-    }
-    .rain-pill-btn:hover { background: var(--cyan); color: #ffffff; }
 
     /* ===== RAIN JOURNAL & ANIMATED LIQUID GAUGE MODAL ===== */
     #rainModal {
@@ -698,7 +692,7 @@
     <div class="rain-sheet" id="rainSheet"></div>
   </div>
 
-  <script src="weather-engine.js?v=20261222a"></script>
+  <script src="weather-engine.js?v=20261222b"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -759,6 +753,8 @@
       let scrubRaf = 0;
       let lastWindTxt = '';
       let lastSolarTxt = '';
+      let lastInsHtml = '';
+      let atmoDom = null;
 
       // Cache frequently accessed DOM nodes once
       const $ = id => document.getElementById(id);
@@ -816,9 +812,7 @@
           if (scrubIdx === null) return;
           let targetIdx = scrubIdx;
           if (ch.$dailyDays && engine.state?.timestamps?.[scrubIdx]) {
-            const d = new Date(engine.state.timestamps[scrubIdx] * 1000);
-            const pad2 = n => String(n).padStart(2, '0');
-            const dk = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+            const dk = W.dayKeyOf(engine.state.timestamps[scrubIdx]);
             targetIdx = ch.$dailyDays.findIndex(x => x.dateKey === dk);
             if (targetIdx < 0) return;
           }
@@ -896,12 +890,12 @@
         dom.tmPlayBtn.textContent = '▶';
       }
       dom.tmPlayBtn.onclick = () => {
-        if (!engine.state) return;
+        if (!engine.state || engine.state.timestamps.length < 2) return;
         if (playTimer) { stopPlay(); return; }
         dom.tmPlayBtn.textContent = '❚❚';
         if (scrubIdx === null || scrubIdx >= engine.state.timestamps.length - 1) scrubIdx = 0;
         playTimer = setInterval(() => {
-          if (!engine.state) return;
+          if (!engine.state || engine.state.timestamps.length < 2) { stopPlay(); return; }
           scrubIdx += Math.max(1, Math.floor(engine.state.timestamps.length / 72));
           if (scrubIdx >= engine.state.timestamps.length - 1) {
             scrubIdx = null;
@@ -921,7 +915,7 @@
         if (scrubIdx !== null || rainPreview) {
           stopPlay(); scrubIdx = null; rainPreview = false;
           if (engine.state) {
-            tmSlider.value = String(engine.state.timestamps.length - 1);
+            tmSlider.value = String(Math.max(0, engine.state.timestamps.length - 1));
             renderSnapshot(); highlightActiveTableRow(); if (chart) chart.draw(); if (mobChart) mobChart.draw();
           }
         } else if (!isManualSync) {
@@ -939,7 +933,7 @@
 
       document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
         document.querySelectorAll('[data-cm]').forEach(x => x.classList.remove('active')); b.classList.add('active');
-        chartMode = b.dataset.cm; if (engine.state) renderChart(engine.state);
+        chartMode = b.dataset.cm; if (engine.state) renderChart(engine.state, { mob: false, main: true });
       });
       document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
         document.querySelectorAll('[data-step]').forEach(x => x.classList.remove('active')); b.classList.add('active');
@@ -973,11 +967,14 @@
       };
       function openChartsOverlay() {
         document.body.classList.add('charts-open');
-        if (engine.state) setTimeout(() => renderChart(engine.state), 40);
+        if (engine.state) setTimeout(() => renderChart(engine.state, { mob: false, main: true }), 40);
       }
       function closeChartsOverlay() {
         document.body.classList.remove('charts-open');
-        if (engine.state) setTimeout(() => renderChart(engine.state), 40);
+        setTimeout(() => {
+          if (mobChart) mobChart.resize();
+          else if (engine.state) renderChart(engine.state, { mob: true, main: false });
+        }, 40);
       }
       if (dom.mobChartMaxBtn) dom.mobChartMaxBtn.onclick = openChartsOverlay;
       if (dom.closeChartsBtn) dom.closeChartsBtn.onclick = closeChartsOverlay;
@@ -1035,7 +1032,7 @@
       setInterval(() => { if (!document.hidden) updateLivePill(); }, 1000);
 
       function jumpToIndex(idx, goHouse = true) {
-        const s = engine.state; if (!s) return;
+        const s = engine.state; if (!s || !s.timestamps.length) return;
         stopPlay();
         rainPreview = false;
         const clamped = Math.max(0, Math.min(s.timestamps.length - 1, idx));
@@ -1127,8 +1124,7 @@
             const mk = d.dateKey.slice(0, 7);
             let m = mMap.get(mk);
             if (!m) {
-              const dt = new Date(d.ts * 1000);
-              m = { label: dt.toLocaleDateString([], { month: 'short', year: '2-digit' }), short: dt.toLocaleDateString([], { month: 'short' }), mm: 0, peakIdx: d.peakIdx, peakMm: -1 };
+              m = { label: W.formatMonthYear(d.ts), short: W.formatMonthShort(d.ts), mm: 0, peakIdx: d.peakIdx, peakMm: -1 };
               mMap.set(mk, m);
             }
             m.mm = +(m.mm + d.mm).toFixed(1);
@@ -1190,7 +1186,7 @@
             <div class="rain-progress"><div class="rain-progress-bar"></div></div>
           </div>` : '';
 
-        document.getElementById('rainSheet').innerHTML = `
+        dom.rainSheet.innerHTML = `
           <div class="rain-head">
             <div>
               <h2>${rs.mood.icon} ${rs.mood.title}</h2>
@@ -1321,7 +1317,7 @@
           if (window.innerWidth <= 720) {
             openChartsOverlay();
           } else {
-            if (engine.state) renderChart(engine.state);
+            if (engine.state) renderChart(engine.state, { mob: false, main: true });
             document.querySelector('[data-msec="charts"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         });
@@ -1507,31 +1503,59 @@
           : (rainRate > 0.1 ? `${rainRate.toFixed(1)}mm/h · Tap` : `Yr ${s.instruments.rain.yearly.toFixed(0)} · Tap`);
         const rainFillPct = rainVal > 0 ? Math.min(82, Math.max(16, Math.round((rainVal / (showWindowRain ? 45 : 15)) * 80))) : 0;
 
-        dom.atmoBar.innerHTML = `
-          <div class="atmo-cell"><div class="k">Wind ${inst.wind.compass}</div><div class="v">${inst.wind.speed ?? '--'}<span style="font-size:10.5px;color:var(--muted)">km/h</span></div><div class="s">Gust ${inst.wind.gust ?? '--'}</div></div>
-          <div class="atmo-cell"><div class="k">Solar · UV ${inst.solar.uvi ?? '--'}</div><div class="v">${Math.round(solVal)}<span style="font-size:10.5px;color:var(--muted)">W</span></div><div class="s">${inst.solar.uvMeta.label}</div></div>
-          <div class="atmo-cell"><div class="k">Baro ${s.instruments.pressure.trend}</div><div class="v">${inst.pressure.value ?? '--'}</div><div class="s">hPa</div></div>
-          <div class="atmo-cell rain-cell ${isRaining ? 'pouring' : ''}" id="rainTileBtn" title="Open Rain Journal & Gauge">
-            <div class="rain-fill" style="height:${rainFillPct}%"></div>
-            <div class="k">${rainTitle}</div>
-            <div class="v">${rainVal.toFixed(1)}<span style="font-size:10.5px;color:var(--muted)">mm</span></div>
-            <div class="s">${rainSub}</div>
-          </div>
-        `;
+        if (!atmoDom) {
+          dom.atmoBar.innerHTML = `
+            <div class="atmo-cell"><div class="k" data-a="wk"></div><div class="v"><span data-a="wv"></span><span style="font-size:10.5px;color:var(--muted)">km/h</span></div><div class="s" data-a="ws"></div></div>
+            <div class="atmo-cell"><div class="k" data-a="sk"></div><div class="v"><span data-a="sv"></span><span style="font-size:10.5px;color:var(--muted)">W</span></div><div class="s" data-a="ss"></div></div>
+            <div class="atmo-cell"><div class="k" data-a="bk"></div><div class="v" data-a="bv"></div><div class="s">hPa</div></div>
+            <div class="atmo-cell rain-cell" id="rainTileBtn" title="Open Rain Journal & Gauge">
+              <div class="rain-fill" data-a="rf" style="height:0%"></div>
+              <div class="k" data-a="rk"></div>
+              <div class="v"><span data-a="rv"></span><span style="font-size:10.5px;color:var(--muted)">mm</span></div>
+              <div class="s" data-a="rs"></div>
+            </div>
+          `;
+          const q = name => dom.atmoBar.querySelector(`[data-a="${name}"]`);
+          atmoDom = {
+            wk: q('wk'), wv: q('wv'), ws: q('ws'),
+            sk: q('sk'), sv: q('sv'), ss: q('ss'),
+            bk: q('bk'), bv: q('bv'),
+            rc: $('rainTileBtn'), rf: q('rf'), rk: q('rk'), rv: q('rv'), rs: q('rs'),
+          };
+        }
+        atmoDom.wk.textContent = `Wind ${inst.wind.compass}`;
+        atmoDom.wv.textContent = inst.wind.speed ?? '--';
+        atmoDom.ws.textContent = `Gust ${inst.wind.gust ?? '--'}`;
+        atmoDom.sk.textContent = `Solar · UV ${inst.solar.uvi ?? '--'}`;
+        atmoDom.sv.textContent = String(Math.round(solVal));
+        atmoDom.ss.textContent = inst.solar.uvMeta.label;
+        atmoDom.bk.textContent = `Baro ${s.instruments.pressure.trend}`;
+        atmoDom.bv.textContent = inst.pressure.value ?? '--';
+        atmoDom.rc.classList.toggle('pouring', isRaining);
+        atmoDom.rf.style.height = `${rainFillPct}%`;
+        atmoDom.rk.textContent = rainTitle;
+        atmoDom.rv.textContent = rainVal.toFixed(1);
+        atmoDom.rs.textContent = rainSub;
 
-        const liv = zones.find(z => z.id === 'indoor');
-        const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
-        const dung = zones.find(z => z.id === 'temp_and_humidity_ch3');
-        const diff = (out?.temp != null && liv?.temp != null) ? +(out.temp - liv.temp).toFixed(1) : null;
-        const ccStatus = diff === null ? 'neutral' : (diff <= -1 ? 'good' : (diff >= 2 ? 'hot' : 'neutral'));
-        const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
-        const ccSub = diff !== null ? `Out ${out.temp}° / ${liv.temp}°` : '--';
+        if (window.innerWidth > 720) {
+          const liv = zones.find(z => z.id === 'indoor');
+          const shed = zones.find(z => z.id === 'temp_and_humidity_ch1');
+          const dung = zones.find(z => z.id === 'temp_and_humidity_ch3');
+          const diff = (out?.temp != null && liv?.temp != null) ? +(out.temp - liv.temp).toFixed(1) : null;
+          const ccStatus = diff === null ? 'neutral' : (diff <= -1 ? 'good' : (diff >= 2 ? 'hot' : 'neutral'));
+          const ccTitle = diff === null ? 'Windows' : (diff <= -1 ? 'Open Windows!' : (diff >= 2 ? 'Keep Closed' : 'Balanced'));
+          const ccSub = diff !== null ? `Out ${out.temp}° / ${liv.temp}°` : '--';
 
-        dom.insBar.innerHTML = `
-          <div class="ins-chip ${ccStatus}"><strong>${ccTitle}</strong><span>${ccSub}</span></div>
-          <div class="ins-chip ${shed?.emc >= 7.5 && shed?.emc <= 11.5 ? 'good' : 'warn'}"><strong>Shed EMC ${shed?.emc ?? '--'}%</strong><span>${shed?.temp ?? '--'}° · ${shed?.humidity ?? '--'}%</span></div>
-          <div class="ins-chip ${(dung?.humidity ?? 0) >= 75 ? 'warn' : 'watch'}"><strong>Dungeon ${dung?.humidity ?? '--'}%</strong><span>${dung?.temp ?? '--'}° · Dew ${dung?.dewPoint ?? '--'}°</span></div>
-        `;
+          const nextInsHtml = `
+            <div class="ins-chip ${ccStatus}"><strong>${ccTitle}</strong><span>${ccSub}</span></div>
+            <div class="ins-chip ${shed?.emc >= 7.5 && shed?.emc <= 11.5 ? 'good' : 'warn'}"><strong>Shed EMC ${shed?.emc ?? '--'}%</strong><span>${shed?.temp ?? '--'}° · ${shed?.humidity ?? '--'}%</span></div>
+            <div class="ins-chip ${(dung?.humidity ?? 0) >= 75 ? 'warn' : 'watch'}"><strong>Dungeon ${dung?.humidity ?? '--'}%</strong><span>${dung?.temp ?? '--'}° · Dew ${dung?.dewPoint ?? '--'}°</span></div>
+          `;
+          if (nextInsHtml !== lastInsHtml) {
+            lastInsHtml = nextInsHtml;
+            dom.insBar.innerHTML = nextInsHtml;
+          }
+        }
       }
 
       function renderTable(s) {
@@ -1560,7 +1584,16 @@
         if (activeTableRow) activeTableRow.classList.add('active-row');
       }
 
-      function renderChart(s) {
+      function maxFinite(arr) {
+        let m = 0;
+        for (let i = 0; i < arr.length; i++) {
+          const v = arr[i];
+          if (v !== null && Number.isFinite(v) && v > m) m = v;
+        }
+        return m;
+      }
+
+      function renderChart(s, { mob = true, main = true } = {}) {
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
         const gridColor = isLight ? 'rgba(20,22,26,0.08)' : 'rgba(148,163,184,0.09)';
         const tickColor = isLight ? '#5a606c' : '#8494b0';
@@ -1568,12 +1601,12 @@
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0, dailyTotals: [] };
         const rainStepVals = s.series.rainStep?.values || [];
         const rainDailyVals = s.series.rainDaily?.values || [];
-        const maxRainStep = Math.max(0, ...rainStepVals.filter(v => v !== null));
-        const maxRainDaily = Math.max(0, ...rainDailyVals.filter(v => v !== null));
+        const maxRainStep = maxFinite(rainStepVals);
+        const maxRainDaily = maxFinite(rainDailyVals);
         const overlayRain = maxRainStep > 0 ? rainStepVals : rainDailyVals;
         const maxOverlayRain = Math.max(maxRainStep, maxRainDaily);
         const solarVals = s.series.solar?.values || [];
-        const maxSolar = Math.max(0, ...solarVals.filter(v => v !== null));
+        const maxSolar = maxFinite(solarVals);
         const solarScaleMax = Math.max(3600, maxSolar * 3.4);
         const solarFill = isLight ? 'rgba(250, 204, 21, 0.42)' : 'rgba(250, 204, 21, 0.28)';
         const solarStroke = isLight ? 'rgba(234, 179, 8, 0.78)' : 'rgba(250, 204, 21, 0.65)';
@@ -1608,7 +1641,7 @@
           return { min, max, step };
         };
 
-        const mEl = $('mobPlayChart');
+        const mEl = mob ? $('mobPlayChart') : null;
         if (mEl && mEl.offsetParent !== null) {
           if (mobChart) mobChart.destroy();
           const keyIds = ['outdoor', 'temp_and_humidity_ch2', 'indoor', 'temp_and_humidity_ch1', 'temp_and_humidity_ch3'];
@@ -1658,6 +1691,10 @@
             plugins: [playheadPlugin],
             options: {
               responsive: true, maintainAspectRatio: false, animation: false,
+              interaction: { mode: 'index', intersect: false },
+              onClick: (_, els) => {
+                if (els.length) jumpToIndex(els[0].index, false);
+              },
               plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 10 } } } },
               scales: {
                 x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 10.5 } } },
@@ -1683,6 +1720,7 @@
           });
         }
 
+        if (!main) return;
         const el = $('mainChart');
         if (!el || el.offsetParent === null) return;
         const zones = focusRoom ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor') : s.zones;

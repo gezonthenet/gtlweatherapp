@@ -706,7 +706,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261221c"></script>
+  <script src="weather-engine.js?v=20261221d"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -1048,10 +1048,23 @@
 
       const rainModal = dom.rainModal;
       let rainLoading = false;
-      function closeRainModal() { rainModal.classList.remove('open'); }
+      let rainModalState = null;
+      let rainAbortController = null;
+      function closeRainModal() {
+        rainModal.classList.remove('open');
+        if (rainAbortController) { rainAbortController.abort(); rainAbortController = null; }
+        rainModalState = null;
+      }
+
+      async function loadRainPreview(rid) {
+        if (rainAbortController) rainAbortController.abort();
+        rainAbortController = new AbortController();
+        return engine.fetchRangePreview(rid, rainAbortController.signal);
+      }
 
       async function openRainModal() {
         const s = engine.state; if (!s) return;
+        rainModalState = s;
         const rainedToday = (s.instruments?.rain?.daily ?? 0) >= 0.2 || (s.instruments?.rain?.rate ?? 0) > 0.1;
         const minTarget = rainedToday ? '7d' : '1m';
         const order = W.TIME_OPTIONS.map(t => t.id);
@@ -1075,8 +1088,9 @@
           for (const rid of stepChain) {
             if (!rainModal.classList.contains('open')) break;
             renderRainModal(`Looking back ${rid} for the last rainfall...`);
-            const nextState = await loadRangeAndSync(rid);
-            if (!rainModal.classList.contains('open')) break;
+            const nextState = await loadRainPreview(rid);
+            if (!rainModal.classList.contains('open') || !nextState) break;
+            rainModalState = nextState;
             const foundRain = (nextState?.rainSummary?.windowTotal ?? 0) >= 0.2;
             if (foundRain || !hasYearlyRain) break;
           }
@@ -1089,9 +1103,9 @@
       if (dom.svgRainCard) dom.svgRainCard.onclick = openRainModal;
 
       function renderRainModal(loadingMsg = '') {
-        const s = engine.state; if (!s) return;
+        const s = rainModalState || engine.state; if (!s) return;
         const rs = s.rainSummary || { windowTotal: 0, dailyTotals: [], rainyDays: 0, wettestDay: null, lastRainDay: null, lastRainDaysAgo: null, roofLitres: 0, wateringCans: 0, melbYearPct: 0, mood: { icon: '💧', title: 'Rain Journal', sub: '' } };
-        const rain = s.instruments.rain;
+        const rain = (engine.state?.instruments?.rain) || s.instruments.rain;
         const scaleMax = rs.windowTotal > 50 ? Math.ceil(rs.windowTotal / 25) * 25 : (rs.windowTotal > 15 ? 50 : 20);
         const fillRatio = Math.min(1, rs.windowTotal / scaleMax);
         const waterH = Math.max(rs.windowTotal > 0 ? 10 : 0, Math.round(fillRatio * 96));
@@ -1257,40 +1271,55 @@
         const barsScroll = document.getElementById('rainBarsScroll');
         if (barsScroll) barsScroll.scrollLeft = barsScroll.scrollWidth;
 
+        const promoteAndRun = async (fn) => {
+          const targetRange = s.rangeId;
+          closeRainModal();
+          if (targetRange && targetRange !== engine.rangeId) {
+            await loadRangeAndSync(targetRange).catch(() => {});
+          }
+          fn();
+        };
+
         document.getElementById('closeRainBtn').onclick = closeRainModal;
         document.querySelectorAll('#rainRangeSeg button').forEach(btn => {
           btn.onclick = async () => {
             const rid = btn.dataset.rrid;
-            if (!rid || rid === engine.rangeId) return;
+            if (!rid || rid === s.rangeId) return;
             rainLoading = true;
             renderRainModal(`Loading ${rid} rainfall...`);
-            try { await loadRangeAndSync(rid); } catch {}
-            finally { rainLoading = false; if (rainModal.classList.contains('open')) renderRainModal(); }
+            try {
+              const nextState = await loadRainPreview(rid);
+              if (nextState && rainModal.classList.contains('open')) rainModalState = nextState;
+            } catch {} finally {
+              rainLoading = false;
+              if (rainModal.classList.contains('open')) renderRainModal();
+            }
           };
         });
         const visitBtn = document.getElementById('visitWettestBtn');
         if (visitBtn && rs.wettestDay) {
-          visitBtn.onclick = () => { closeRainModal(); jumpToIndex(rs.wettestDay.peakIdx, true); };
+          const idx = rs.wettestDay.peakIdx;
+          visitBtn.onclick = () => promoteAndRun(() => jumpToIndex(idx, true));
         }
         document.querySelectorAll('#rainSheet .rbar-col').forEach(col => {
-          col.onclick = () => { closeRainModal(); jumpToIndex(Number(col.dataset.ridx), true); };
+          const idx = Number(col.dataset.ridx);
+          col.onclick = () => promoteAndRun(() => jumpToIndex(idx, true));
         });
         document.getElementById('toggleRainPreviewBtn').onclick = () => {
           rainPreview = !rainPreview;
           renderSnapshot();
           if (rainPreview) closeRainModal(); else renderRainModal();
         };
-        document.getElementById('openRainChartBtn').onclick = () => {
-          closeRainModal();
+        document.getElementById('openRainChartBtn').onclick = () => promoteAndRun(() => {
           chartMode = 'rain';
           document.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('active', x.dataset.cm === 'rain'));
           if (window.innerWidth <= 720) {
             switchMTab('charts');
           } else {
-            renderChart(s);
+            if (engine.state) renderChart(engine.state);
             document.querySelector('[data-msec="charts"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
-        };
+        });
       }
 
       function renderSnapshot() {

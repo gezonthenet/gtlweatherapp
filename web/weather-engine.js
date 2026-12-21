@@ -370,6 +370,32 @@
       }
     }
 
+    async fetchRangePreview(rangeId, signal) {
+      const opt = TIME_OPTIONS.find(t => t.id === rangeId) || TIME_OPTIONS[1];
+      const latestRt = this.state?.rawRealtime || {};
+      const hit = this.rangeCache.get(opt.id);
+      if (hit && (Date.now() - hit.ts) < 90000) {
+        return this.buildState(hit.hist, latestRt, opt.id);
+      }
+      if (!this.device) return null;
+      const now = new Date();
+      const start = new Date(now.getTime() - opt.ms);
+      const histResp = await this.apiCall({
+        endpoint: 'history',
+        mac: this.device.mac,
+        start_date: formatEcowittDate(start),
+        end_date: formatEcowittDate(now),
+        cycle_type: 'auto',
+        call_back: this.sensorGroups.join(','),
+        temp_unitid: '1',
+        rainfall_unitid: '12',
+      }, signal);
+      const histData = histResp?.data || {};
+      const rtData = this.state?.rawRealtime || latestRt;
+      this.rangeCache.set(opt.id, { ts: Date.now(), hist: histData, rt: rtData });
+      return this.buildState(histData, rtData, opt.id);
+    }
+
     async refreshRealtime() {
       if (!this.device || !this.state || this.isLoadingRange) return;
       const seqAtStart = this.loadSeq;
@@ -389,7 +415,8 @@
       this.emitState({ realtimeOnly: true });
     }
 
-    buildState(hist, rt) {
+    buildState(hist, rt, rangeIdOverride = null) {
+      const activeRangeId = rangeIdOverride || this.rangeId;
       // Collect unified sorted numeric timestamps (seconds)
       const tsSet = new Set();
       const addListTs = (obj) => {
@@ -447,7 +474,7 @@
           }
           rainDailyVals[i] = v;
           if (prevVal === null) {
-            rainStepVals[i] = (this.rangeId === '6h' || this.rangeId === '24h') ? 0 : v;
+            rainStepVals[i] = (activeRangeId === '6h' || activeRangeId === '24h') ? 0 : v;
           } else if (dk !== prevDay) {
             rainStepVals[i] = v;
           } else {
@@ -719,8 +746,8 @@
       });
       const stepWindowSum = +rainStepVals.reduce((a, b) => a + (b || 0), 0).toFixed(1);
       const dailyWindowSum = +dailyTotals.reduce((a, d) => a + d.mm, 0).toFixed(1);
-      const windowTotal = (this.rangeId === '6h' || this.rangeId === '24h')
-        ? +Math.max(stepWindowSum, this.rangeId === '24h' ? rain.daily : rain.hour).toFixed(1)
+      const windowTotal = (activeRangeId === '6h' || activeRangeId === '24h')
+        ? +Math.max(stepWindowSum, activeRangeId === '24h' ? rain.daily : rain.hour).toFixed(1)
         : dailyWindowSum;
       const wetDaysList = dailyTotals.filter(d => d.mm >= 0.2);
       const rainyDays = wetDaysList.length;
@@ -744,8 +771,8 @@
       else if (rain.rate > 0.1) mood = { icon: '🌦', title: 'Soft Mist & Drizzle', sub: `${rain.rate.toFixed(1)} mm/h right now` };
       else if (rain.daily >= 0.2) mood = { icon: '💧', title: 'Fresh Rain Today!', sub: `${rain.daily.toFixed(1)} mm collected today` };
       else if (windowTotal >= 25) mood = { icon: '🌿', title: 'Lush & Rainy Stretch', sub: `${windowTotal.toFixed(1)} mm across ${rainyDays} wet day${rainyDays === 1 ? '' : 's'}` };
-      else if (windowTotal >= 0.2) mood = { icon: '☔', title: `${windowTotal.toFixed(1)} mm in ${this.rangeId}`, sub: lastRainDaysAgo === 0 ? 'Rained earlier today' : (lastRainDaysAgo === 1 ? 'Last rain yesterday' : `Last rain ${lastRainDaysAgo}d ago`) };
-      else mood = { icon: '☁️', title: 'Waiting for Rain Clouds', sub: `0.0 mm in ${this.rangeId} · ${rain.yearly.toFixed(0)} mm this year` };
+      else if (windowTotal >= 0.2) mood = { icon: '☔', title: `${windowTotal.toFixed(1)} mm in ${activeRangeId}`, sub: lastRainDaysAgo === 0 ? 'Rained earlier today' : (lastRainDaysAgo === 1 ? 'Last rain yesterday' : `Last rain ${lastRainDaysAgo}d ago`) };
+      else mood = { icon: '☁️', title: 'Waiting for Rain Clouds', sub: `0.0 mm in ${activeRangeId} · ${rain.yearly.toFixed(0)} mm this year` };
 
       const rainSummary = {
         windowTotal,
@@ -827,7 +854,7 @@
 
       return {
         device: this.device,
-        rangeId: this.rangeId,
+        rangeId: activeRangeId,
         latestReadingTs,
         timestamps,
         zones,

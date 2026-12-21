@@ -7,10 +7,10 @@
 (function (global) {
   const ZONES = [
     { id: 'outdoor', name: 'Outdoor', short: 'Out', icon: 'sun', color: '#ff8a2b', floor: 'outside', desc: 'Yard weather station' },
-    { id: 'temp_and_humidity_ch2', name: 'Office', short: 'Off', icon: 'monitor', color: '#6366f1', floor: 'office', desc: 'Standalone office (~10m²)' },
-    { id: 'temp_and_humidity_ch5', name: 'Bedroom', short: 'Bed', icon: 'moon', color: '#ec4899', floor: 'main', desc: 'Main floor bedroom' },
     { id: 'indoor', name: 'Living Room', short: 'Liv', icon: 'home', color: '#22c55e', floor: 'main', desc: 'Main floor console' },
+    { id: 'temp_and_humidity_ch5', name: 'Bedroom', short: 'Bed', icon: 'moon', color: '#ec4899', floor: 'main', desc: 'Main floor bedroom' },
     { id: 'temp_and_humidity_ch1', name: 'Shed', short: 'Shed', icon: 'hammer', color: '#ef4444', floor: 'shed', desc: 'Woodworking shed (~35m²)' },
+    { id: 'temp_and_humidity_ch2', name: 'Office', short: 'Off', icon: 'monitor', color: '#6366f1', floor: 'office', desc: 'Standalone office (~10m²)' },
     { id: 'temp_and_humidity_ch3', name: 'Dungeon', short: 'Dung', icon: 'layers', color: '#a855f7', floor: 'lower', desc: 'Lower level dungeon' },
     { id: 'temp_and_humidity_ch4', name: 'Subfloor', short: 'Sub', icon: 'shield', color: '#06b6d4', floor: 'lower', desc: 'Lower level subfloor' },
   ];

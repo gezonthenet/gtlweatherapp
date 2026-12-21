@@ -1483,6 +1483,36 @@
             ? `💧 ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays}d ▸`
             : `💧 Rain Log ▸`;
         }
+        const getTempAxisBounds = zoneList => {
+          let lo = Infinity, hi = -Infinity;
+          for (const z of zoneList) {
+            const vals = s.series.zones[z.id]?.temp;
+            if (!vals) continue;
+            for (let i = 0; i < vals.length; i++) {
+              const v = vals[i];
+              if (v !== null && Number.isFinite(v)) {
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+              }
+            }
+          }
+          if (!Number.isFinite(hi)) return { min: 0, max: 45, step: 15 };
+          let max = hi > 45
+            ? Math.ceil((hi + 0.5) / 5) * 5
+            : Math.min(45, Math.ceil((hi + 1) / 5) * 5);
+          let min = Math.floor((lo - 1.5) / 5) * 5;
+          if (lo >= 0 && min < 0) min = 0;
+          if (max - min < 10) min = max - 10;
+          const span = max - min;
+          let step = span <= 25 ? 5 : 10;
+          if (step === 10 && span % 10 !== 0) {
+            if (min >= 5 || lo < 0) min -= 5;
+            else if (max <= 40) max += 5;
+            else if (span % 15 === 0) step = 15;
+          }
+          return { min, max, step };
+        };
+
         const mEl = $('mobPlayChart');
         if (mEl && mEl.offsetParent !== null) {
           if (mobChart) mobChart.destroy();
@@ -1490,6 +1520,7 @@
           const mZones = focusRoom
             ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor')
             : s.zones.filter(z => keyIds.includes(z.id));
+          const mTempAxis = getTempAxisBounds(mZones);
           const mDatasets = mZones.map(z => ({
             type: 'line',
             label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
@@ -1535,7 +1566,13 @@
               plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 10 } } } },
               scales: {
                 x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 10.5 } } },
-                y: { position: 'right', grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 4, font: { size: 10.5 } } },
+                y: {
+                  position: 'right',
+                  min: mTempAxis.min,
+                  max: mTempAxis.max,
+                  grid: { color: gridColor },
+                  ticks: { color: tickColor, stepSize: mTempAxis.step, font: { size: 10.5 }, callback: v => `${v}°` }
+                },
                 ...(maxOverlayRain > 0 ? {
                   yRain: {
                     position: 'left', beginAtZero: true, suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
@@ -1556,9 +1593,10 @@
         const zones = focusRoom ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor') : s.zones;
         const titleEl = dom.chartTitle;
         let chartLabels = labels;
-        let datasets = [], yTitle = '°C', extra = {}, dailyDaysMeta = null;
+        let datasets = [], yTitle = '°C', extra = {}, dailyDaysMeta = null, mainYBounds = null;
 
         if (chartMode === 'temp') {
+          mainYBounds = getTempAxisBounds(zones);
           if (titleEl) {
             const extras = [maxSolar > 0 ? 'Solar' : '', maxOverlayRain > 0 ? `Rain (${rs.windowTotal.toFixed(1)}mm)` : ''].filter(Boolean);
             titleEl.textContent = extras.length
@@ -1675,7 +1713,14 @@
             plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, font: { family: 'JetBrains Mono', size: 10.5 } } } },
             scales: {
               x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 10, maxRotation: 0 } },
-              y: { position: 'right', beginAtZero: chartMode === 'rain' || chartMode === 'atmo', grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: yTitle, color: tickColor } },
+              y: {
+                position: 'right',
+                beginAtZero: chartMode === 'rain' || chartMode === 'atmo',
+                ...(mainYBounds ? { min: mainYBounds.min, max: mainYBounds.max } : {}),
+                grid: { color: gridColor },
+                ticks: { color: tickColor, ...(mainYBounds ? { stepSize: mainYBounds.step } : {}) },
+                title: { display: true, text: yTitle, color: tickColor }
+              },
               ...extra,
             }
           }

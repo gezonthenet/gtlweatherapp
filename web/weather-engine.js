@@ -634,11 +634,11 @@
         yearly: convertRainToMm(rtRain?.yearly?.value, rtRain?.yearly?.unit) ?? 0,
       };
 
-      // Build daily rainfall buckets, daily outdoor min/max extremes & joyful Rain Summary
+      // Build daily rainfall buckets, per-zone daily min/max extremes & joyful Rain Summary
       const todayKey = dayKeyOf(nowSec);
       const dayMap = new Map();
-      const outdoorDailyExtremes = {};
-      const outTempSeries = series.zones.outdoor?.temp || [];
+      const zoneDailyExtremes = {};
+      for (const z of ZONES) zoneDailyExtremes[z.id] = {};
       for (let i = 0; i < timestamps.length; i++) {
         const ts = timestamps[i];
         const dk = dayKeyOf(ts);
@@ -660,13 +660,16 @@
           };
           dayMap.set(dk, entry);
         }
-        const ot = outTempSeries[i];
-        if (ot !== null && Number.isFinite(ot)) {
-          let ex = outdoorDailyExtremes[dk];
-          if (!ex) ex = outdoorDailyExtremes[dk] = { min: ot, max: ot };
-          else {
-            if (ot < ex.min) ex.min = ot;
-            if (ot > ex.max) ex.max = ot;
+        for (const z of ZONES) {
+          const tv = series.zones[z.id]?.temp?.[i];
+          if (tv !== null && Number.isFinite(tv)) {
+            const zMap = zoneDailyExtremes[z.id];
+            let ex = zMap[dk];
+            if (!ex) ex = zMap[dk] = { min: tv, max: tv };
+            else {
+              if (tv < ex.min) ex.min = tv;
+              if (tv > ex.max) ex.max = tv;
+            }
           }
         }
         const dailyV = rainDailyVals[i] ?? 0;
@@ -682,24 +685,33 @@
           entry.ts = ts;
         }
       }
-      // Merge live outdoor temp and any previously observed full-day extremes for today
-      const liveOutTemp = zones[0]?.temp;
-      let todayExt = outdoorDailyExtremes[todayKey] ? { ...outdoorDailyExtremes[todayKey] } : null;
-      if (liveOutTemp !== null && Number.isFinite(liveOutTemp)) {
-        todayExt = todayExt
-          ? { min: Math.min(todayExt.min, liveOutTemp), max: Math.max(todayExt.max, liveOutTemp) }
-          : { min: liveOutTemp, max: liveOutTemp };
+      // Merge live zone temps and any previously observed full-day extremes for today
+      if (!this.todayExtremes || this.todayExtremes.dateKey !== todayKey) {
+        this.todayExtremes = { dateKey: todayKey, zones: {} };
       }
-      if (this.todayExtremes && this.todayExtremes.dateKey === todayKey) {
-        todayExt = todayExt
-          ? { min: Math.min(todayExt.min, this.todayExtremes.min), max: Math.max(todayExt.max, this.todayExtremes.max) }
-          : { min: this.todayExtremes.min, max: this.todayExtremes.max };
+      const todayZones = {};
+      for (const z of zones) {
+        let ext = zoneDailyExtremes[z.id][todayKey] ? { ...zoneDailyExtremes[z.id][todayKey] } : null;
+        if (z.temp !== null && Number.isFinite(z.temp)) {
+          ext = ext
+            ? { min: Math.min(ext.min, z.temp), max: Math.max(ext.max, z.temp) }
+            : { min: z.temp, max: z.temp };
+        }
+        const prev = this.todayExtremes.zones[z.id];
+        if (prev) {
+          ext = ext
+            ? { min: Math.min(ext.min, prev.min), max: Math.max(ext.max, prev.max) }
+            : { min: prev.min, max: prev.max };
+        }
+        if (ext) {
+          zoneDailyExtremes[z.id][todayKey] = ext;
+          this.todayExtremes.zones[z.id] = { min: ext.min, max: ext.max };
+          todayZones[z.id] = ext;
+        } else {
+          todayZones[z.id] = { min: null, max: null };
+        }
       }
-      if (todayExt) {
-        outdoorDailyExtremes[todayKey] = todayExt;
-        this.todayExtremes = { dateKey: todayKey, min: todayExt.min, max: todayExt.max };
-      }
-      const todayOutdoor = todayExt || { min: null, max: null };
+      const todayOutdoor = todayZones.outdoor || { min: null, max: null };
       const dailyTotals = Array.from(dayMap.values()).map(d => {
         const mm = useDailyRaw ? d.mm : Math.max(d.mm, d.stepSum);
         const finalMm = d.isToday ? Math.max(mm, rain.daily) : mm;
@@ -829,7 +841,8 @@
         skyMode,
         rainSummary,
         todayOutdoor,
-        outdoorDailyExtremes,
+        todayZones,
+        zoneDailyExtremes,
         insights: { coolChange, woodshop, dampWatch, hottest, coolest, spread },
         rawHistory: hist,
         rawRealtime: rt,
@@ -842,7 +855,11 @@
       const i = Math.max(0, Math.min(this.state.timestamps.length - 1, index));
       const ts = this.state.timestamps[i];
       const dk = dayKeyOf(ts);
-      const dayOutdoor = this.state.outdoorDailyExtremes?.[dk] || this.state.todayOutdoor || { min: null, max: null };
+      const dayZones = {};
+      for (const z of ZONES) {
+        dayZones[z.id] = this.state.zoneDailyExtremes?.[z.id]?.[dk] || this.state.todayZones?.[z.id] || { min: null, max: null };
+      }
+      const dayOutdoor = dayZones.outdoor || this.state.todayOutdoor || { min: null, max: null };
       const zones = this.state.zones.map(z => {
         const t = this.state.series.zones[z.id]?.temp?.[i] ?? null;
         const h = this.state.series.zones[z.id]?.humidity?.[i] ?? null;
@@ -868,6 +885,7 @@
         ts,
         isLive: i === this.state.timestamps.length - 1,
         dayOutdoor,
+        dayZones,
         zones,
         instruments: {
           wind: { speed: windSpeed, gust: windGust, dir: windDir, compass: degToCompass(windDir) },

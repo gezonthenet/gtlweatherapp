@@ -410,9 +410,10 @@
       <!-- 4D HOUSE + TIME MACHINE (ZERO-SCROLL ON MOBILE) -->
       <div class="panel" data-msec="house">
         <div class="house-stage">
-          <svg class="house-svg" viewBox="0 0 820 448" id="houseSvg">
+          <svg class="house-svg" viewBox="0 0 820 524" id="houseSvg">
             <defs>
-              <clipPath id="sceneClip"><rect x="0" y="0" width="820" height="448" rx="10" /></clipPath>
+              <clipPath id="sceneClip"><rect x="0" y="0" width="820" height="524" rx="10" /></clipPath>
+              <clipPath id="rainCardClip"><rect x="562" y="424" width="246" height="90" rx="10" /></clipPath>
               <linearGradient id="skyB3" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#1e76d6" id="skyStop1" />
                 <stop offset="56%" stop-color="#5eaef4" id="skyStop2" />
@@ -437,34 +438,38 @@
                 <stop offset="55%" stop-color="#93c5fd" stop-opacity="0.18" />
                 <stop offset="100%" stop-color="#93c5fd" stop-opacity="0" />
               </radialGradient>
+              <linearGradient id="rainTankG" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.52" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.65" />
+              </linearGradient>
             </defs>
 
             <g clip-path="url(#sceneClip)">
               <!-- Dynamic Sky -->
-              <rect x="0" y="0" width="820" height="370" fill="url(#skyB3)" />
+              <rect x="0" y="0" width="820" height="418" fill="url(#skyB3)" />
 
               <!-- Night Stars -->
               <g id="svgStars" opacity="0" style="transition: opacity 0.4s;">
                 <circle cx="320" cy="54" r="1.5" fill="#f8fafc" /><circle cx="385" cy="34" r="1.2" fill="#e2e8f0" />
                 <circle cx="460" cy="40" r="1.8" fill="#f8fafc" /><circle cx="540" cy="60" r="1.3" fill="#e2e8f0" />
                 <circle cx="625" cy="34" r="1.6" fill="#f8fafc" /><circle cx="760" cy="58" r="1.4" fill="#cbd5e1" />
-                <circle cx="505" cy="24" r="1.1" fill="#e2e8f0" /><circle cx="350" cy="84" r="1.2" fill="#cbd5e1" />
-                <circle cx="410" cy="112" r="1.3" fill="#e2e8f0" /><circle cx="705" cy="76" r="1.2" fill="#cbd5e1" />
+                <circle cx="505" cy="24" r="1.1" fill="#e2e8f0" /><circle cx="350" cy="94" r="1.2" fill="#cbd5e1" />
+                <circle cx="410" cy="126" r="1.3" fill="#e2e8f0" /><circle cx="705" cy="86" r="1.2" fill="#cbd5e1" />
               </g>
 
               <!-- Soft Daytime / Overcast Clouds -->
               <g id="svgClouds" opacity="0.24" fill="#ffffff" style="transition: opacity 0.4s;">
-                <g transform="translate(310, 68)">
+                <g transform="translate(310, 74)">
                   <ellipse cx="32" cy="14" rx="28" ry="11" />
                   <ellipse cx="18" cy="17" rx="18" ry="9" />
                   <ellipse cx="48" cy="17" rx="20" ry="8" />
                 </g>
-                <g transform="translate(495, 44)">
+                <g transform="translate(495, 48)">
                   <ellipse cx="40" cy="16" rx="34" ry="12" />
                   <ellipse cx="20" cy="20" rx="22" ry="9" />
                   <ellipse cx="62" cy="20" rx="22" ry="9" />
                 </g>
-                <g transform="translate(675, 76)">
+                <g transform="translate(675, 82)">
                   <ellipse cx="30" cy="13" rx="26" ry="10" />
                   <ellipse cx="15" cy="16" rx="16" ry="8" />
                   <ellipse cx="46" cy="16" rx="18" ry="8" />
@@ -472,18 +477,18 @@
               </g>
 
               <!-- Dynamic Sun / Moon Arc (open sky right of Outdoor hero card) -->
-              <path id="sunArc" d="M300,152 Q546,-16 792,152" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="1.4" stroke-dasharray="5 6" />
-              <circle cx="300" cy="152" r="2.2" fill="rgba(255,255,255,0.45)" />
-              <circle cx="792" cy="152" r="2.2" fill="rgba(255,255,255,0.45)" />
+              <path id="sunArc" d="M300,174 Q546,-10 792,174" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="1.4" stroke-dasharray="5 6" />
+              <circle cx="300" cy="174" r="2.2" fill="rgba(255,255,255,0.45)" />
+              <circle cx="792" cy="174" r="2.2" fill="rgba(255,255,255,0.45)" />
 
               <!-- Moving Night Moon -->
-              <g id="moonGroup" transform="translate(546, 68)" opacity="0" style="transition: opacity 0.4s;">
+              <g id="moonGroup" transform="translate(546, 82)" opacity="0" style="transition: opacity 0.4s;">
                 <circle cx="0" cy="0" r="34" fill="url(#moonG3)" />
                 <path d="M5,-11 A12,12 0 1,0 5,11 A9.2,9.2 0 1,1 5,-11 Z" fill="#f1f5f9" />
               </g>
 
               <!-- Moving Sun Orb -->
-              <g id="sunGroup" transform="translate(680, 96)" opacity="1" style="transition: opacity 0.35s;">
+              <g id="sunGroup" transform="translate(680, 110)" opacity="1" style="transition: opacity 0.35s;">
                 <circle cx="0" cy="0" r="50" fill="url(#sunG3)" id="sunHalo" />
                 <circle cx="0" cy="0" r="22" fill="#fde047" opacity="0.32" id="sunCorona" />
                 <circle cx="0" cy="0" r="15" fill="url(#sunOrbG)" stroke="rgba(255,255,255,0.75)" stroke-width="1.2" id="sunCore" />
@@ -491,93 +496,123 @@
 
               <!-- Live / Replay / Preview Animated Rain Layer -->
               <g id="svgRain" opacity="0" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" style="transition: opacity 0.35s;">
-                <line class="rain-line" x1="88" y1="26" x2="66" y2="232" style="animation-delay:.05s" />
-                <line class="rain-line fast" x1="158" y1="18" x2="136" y2="232" style="animation-delay:.25s" />
-                <line class="rain-line" x1="226" y1="22" x2="202" y2="226" />
-                <line class="rain-line fast" x1="298" y1="12" x2="274" y2="210" style="animation-delay:.14s" />
-                <line class="rain-line" x1="376" y1="20" x2="352" y2="196" style="animation-delay:.32s" />
-                <line class="rain-line fast" x1="454" y1="14" x2="430" y2="214" style="animation-delay:.46s" />
-                <line class="rain-line" x1="536" y1="24" x2="512" y2="360" style="animation-delay:.18s" />
-                <line class="rain-line fast" x1="612" y1="16" x2="588" y2="218" style="animation-delay:.38s" />
-                <line class="rain-line" x1="686" y1="20" x2="662" y2="206" style="animation-delay:.09s" />
-                <line class="rain-line fast" x1="762" y1="18" x2="738" y2="222" style="animation-delay:.28s" />
-                <line class="rain-line" x1="806" y1="30" x2="786" y2="360" style="animation-delay:.42s" />
+                <line class="rain-line" x1="88" y1="26" x2="66" y2="250" style="animation-delay:.05s" />
+                <line class="rain-line fast" x1="158" y1="18" x2="136" y2="250" style="animation-delay:.25s" />
+                <line class="rain-line" x1="226" y1="22" x2="202" y2="244" />
+                <line class="rain-line fast" x1="298" y1="12" x2="274" y2="228" style="animation-delay:.14s" />
+                <line class="rain-line" x1="376" y1="20" x2="352" y2="214" style="animation-delay:.32s" />
+                <line class="rain-line fast" x1="454" y1="14" x2="430" y2="232" style="animation-delay:.46s" />
+                <line class="rain-line" x1="536" y1="24" x2="512" y2="408" style="animation-delay:.18s" />
+                <line class="rain-line fast" x1="612" y1="16" x2="588" y2="236" style="animation-delay:.38s" />
+                <line class="rain-line" x1="686" y1="20" x2="662" y2="224" style="animation-delay:.09s" />
+                <line class="rain-line fast" x1="762" y1="18" x2="738" y2="240" style="animation-delay:.28s" />
+                <line class="rain-line" x1="806" y1="30" x2="786" y2="408" style="animation-delay:.42s" />
                 <g fill="none" stroke="#bae6fd" stroke-width="1.4">
-                  <ellipse class="rain-ripple" cx="160" cy="367" rx="9" ry="2.6" />
-                  <ellipse class="rain-ripple" cx="552" cy="367" rx="10" ry="2.8" style="animation-delay:.35s" />
-                  <ellipse class="rain-ripple" cx="808" cy="367" rx="8" ry="2.4" style="animation-delay:.7s" />
-                  <ellipse class="rain-ripple" cx="358" cy="197" rx="7" ry="2.1" style="animation-delay:.2s" />
-                  <ellipse class="rain-ripple" cx="684" cy="207" rx="7" ry="2.1" style="animation-delay:.55s" />
+                  <ellipse class="rain-ripple" cx="160" cy="415" rx="9" ry="2.6" />
+                  <ellipse class="rain-ripple" cx="552" cy="415" rx="10" ry="2.8" style="animation-delay:.35s" />
+                  <ellipse class="rain-ripple" cx="808" cy="415" rx="8" ry="2.4" style="animation-delay:.7s" />
+                  <ellipse class="rain-ripple" cx="358" cy="215" rx="7" ry="2.1" style="animation-delay:.2s" />
+                  <ellipse class="rain-ripple" cx="684" cy="225" rx="7" ry="2.1" style="animation-delay:.55s" />
                 </g>
               </g>
 
               <!-- Ground & Subterranean Strata -->
-              <rect x="0" y="370" width="820" height="78" fill="url(#groundG3)" />
-              <rect x="0" y="366" width="820" height="6" fill="#4e9458" id="groundTurf" style="transition: fill 0.35s;" />
-              <line x1="0" y1="366" x2="820" y2="366" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
-              <text x="14" y="398" fill="rgba(226,232,240,0.75)" font-family="JetBrains Mono" font-size="12" font-weight="700">GROUND LEVEL</text>
+              <rect x="0" y="418" width="820" height="106" fill="url(#groundG3)" />
+              <rect x="0" y="414" width="820" height="6" fill="#4e9458" id="groundTurf" style="transition: fill 0.35s;" />
+              <line x1="0" y1="414" x2="820" y2="414" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
 
               <!-- Hero Outdoor Station (Largest Primary Card) -->
               <g class="room-group" data-room="outdoor">
-                <rect class="room-outline" x="12" y="48" width="266" height="162" rx="14" fill="#f97316" stroke="rgba(255,255,255,0.82)" stroke-width="2" id="fill-outdoor" style="transition: fill 0.25s;" />
-                <text x="26" y="75" fill="#fff" font-size="19" font-weight="800">OUTDOOR</text>
-                <text x="264" y="75" text-anchor="end" fill="#fff" font-size="26" font-weight="700" font-family="JetBrains Mono" id="txt-outdoor-h">--%</text>
-                <text x="145" y="147" text-anchor="middle" fill="#fff" font-size="72" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-t">--°</text>
-                <rect x="24" y="164" width="242" height="36" rx="9" fill="rgba(0,0,0,0.28)" />
-                <text x="38" y="189" fill="#fef08a" font-size="22" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-hi">↑--°</text>
-                <text x="252" y="189" text-anchor="end" fill="#bae6fd" font-size="22" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-lo">↓--°</text>
+                <rect class="room-outline" x="12" y="48" width="268" height="168" rx="14" fill="#f97316" stroke="rgba(255,255,255,0.82)" stroke-width="2" id="fill-outdoor" style="transition: fill 0.25s;" />
+                <text x="26" y="76" fill="#fff" font-size="19" font-weight="800">OUTDOOR</text>
+                <text x="266" y="76" text-anchor="end" fill="#fff" font-size="26" font-weight="700" font-family="JetBrains Mono" id="txt-outdoor-h">--%</text>
+                <text x="146" y="150" text-anchor="middle" fill="#fff" font-size="72" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-t">--°</text>
+                <rect x="24" y="168" width="244" height="36" rx="9" fill="rgba(0,0,0,0.28)" />
+                <text x="38" y="193" fill="#fef08a" font-size="22" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-hi">↑--°</text>
+                <text x="254" y="193" text-anchor="end" fill="#bae6fd" font-size="22" font-weight="800" font-family="JetBrains Mono" id="txt-outdoor-lo">↓--°</text>
               </g>
 
               <!-- Standalone 10m2 Office (Pitched Gable Roof) -->
-              <polygon points="6,266 83,234 160,266" fill="#3b495e" stroke="rgba(255,255,255,0.58)" stroke-width="1.8" id="roof-office" />
-              <text x="83" y="259" text-anchor="middle" fill="rgba(241,245,249,0.85)" font-family="JetBrains Mono" font-size="12" font-weight="700">10m²</text>
+              <polygon points="6,286 83,252 160,286" fill="#3b495e" stroke="rgba(255,255,255,0.58)" stroke-width="1.8" id="roof-office" />
+              <text x="83" y="279" text-anchor="middle" fill="rgba(241,245,249,0.85)" font-family="JetBrains Mono" font-size="12" font-weight="700">10m²</text>
               <g class="room-group" data-room="temp_and_humidity_ch2">
-                <rect class="room-outline" x="12" y="268" width="142" height="98" rx="7" fill="#6366f1" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch2" style="transition: fill 0.25s;" />
-                <text x="22" y="291" fill="#fff" font-size="15" font-weight="800">OFFICE</text>
-                <text x="144" y="291" text-anchor="end" fill="#fff" font-size="19" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-h">--%</text>
-                <text x="83" y="347" text-anchor="middle" fill="#fff" font-size="39" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-t">--°</text>
+                <rect class="room-outline" x="12" y="288" width="142" height="126" rx="7" fill="#6366f1" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch2" style="transition: fill 0.25s;" />
+                <text x="21" y="310" fill="#fff" font-size="15" font-weight="800">OFFICE</text>
+                <text x="145" y="310" text-anchor="end" fill="#fff" font-size="18.5" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-h">--%</text>
+                <text x="83" y="362" text-anchor="middle" fill="#fff" font-size="40" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-t">--°</text>
+                <rect x="18" y="378" width="130" height="27" rx="6" fill="rgba(0,0,0,0.26)" />
+                <text x="23" y="397" fill="#fef08a" font-size="14.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-hi">↑--°</text>
+                <text x="143" y="397" text-anchor="end" fill="#bae6fd" font-size="14.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch2-lo">↓--°</text>
               </g>
 
               <!-- Main House (Clean Pitched Roof) -->
-              <polygon points="162,248 358,196 554,248" fill="#2c3a4f" stroke="rgba(255,255,255,0.6)" stroke-width="2" id="roof-main" />
-              <text x="358" y="236" text-anchor="middle" fill="rgba(241,245,249,0.88)" font-family="JetBrains Mono" font-size="14.5" font-weight="700" letter-spacing="1.8">MAIN HOUSE</text>
+              <polygon points="162,268 358,214 554,268" fill="#2c3a4f" stroke="rgba(255,255,255,0.6)" stroke-width="2" id="roof-main" />
+              <text x="358" y="256" text-anchor="middle" fill="rgba(241,245,249,0.88)" font-family="JetBrains Mono" font-size="14.5" font-weight="700" letter-spacing="1.8">MAIN HOUSE</text>
 
-              <!-- Living Room + Bedroom (Tight vertical proportions, ~1.8x lower level) -->
+              <!-- Living Room + Bedroom (with Daily Min/Max) -->
               <g class="room-group" data-room="indoor">
-                <rect class="room-outline" x="174" y="250" width="180" height="116" rx="7" fill="#22c55e" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-indoor" style="transition: fill 0.25s;" />
-                <text x="184" y="276" fill="#fff" font-size="15" font-weight="800">LIVING ROOM</text>
-                <text x="344" y="276" text-anchor="end" fill="#fff" font-size="20" font-weight="700" font-family="JetBrains Mono" id="txt-indoor-h">--%</text>
-                <text x="264" y="344" text-anchor="middle" fill="#fff" font-size="48" font-weight="800" font-family="JetBrains Mono" id="txt-indoor-t">--°</text>
+                <rect class="room-outline" x="174" y="270" width="180" height="144" rx="7" fill="#22c55e" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-indoor" style="transition: fill 0.25s;" />
+                <text x="184" y="295" fill="#fff" font-size="14.5" font-weight="800">LIVING ROOM</text>
+                <text x="344" y="295" text-anchor="end" fill="#fff" font-size="20" font-weight="700" font-family="JetBrains Mono" id="txt-indoor-h">--%</text>
+                <text x="264" y="358" text-anchor="middle" fill="#fff" font-size="50" font-weight="800" font-family="JetBrains Mono" id="txt-indoor-t">--°</text>
+                <rect x="182" y="375" width="164" height="30" rx="7" fill="rgba(0,0,0,0.26)" />
+                <text x="190" y="396" fill="#fef08a" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-indoor-hi">↑--°</text>
+                <text x="338" y="396" text-anchor="end" fill="#bae6fd" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-indoor-lo">↓--°</text>
               </g>
               <g class="room-group" data-room="temp_and_humidity_ch5">
-                <rect class="room-outline" x="362" y="250" width="180" height="116" rx="7" fill="#ec4899" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch5" style="transition: fill 0.25s;" />
-                <text x="372" y="276" fill="#fff" font-size="15.5" font-weight="800">BEDROOM</text>
-                <text x="532" y="276" text-anchor="end" fill="#fff" font-size="20" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-h">--%</text>
-                <text x="452" y="344" text-anchor="middle" fill="#fff" font-size="48" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-t">--°</text>
+                <rect class="room-outline" x="362" y="270" width="180" height="144" rx="7" fill="#ec4899" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch5" style="transition: fill 0.25s;" />
+                <text x="372" y="295" fill="#fff" font-size="15" font-weight="800">BEDROOM</text>
+                <text x="532" y="295" text-anchor="end" fill="#fff" font-size="20" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-h">--%</text>
+                <text x="452" y="358" text-anchor="middle" fill="#fff" font-size="50" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-t">--°</text>
+                <rect x="370" y="375" width="164" height="30" rx="7" fill="rgba(0,0,0,0.26)" />
+                <text x="378" y="396" fill="#fef08a" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-hi">↑--°</text>
+                <text x="526" y="396" text-anchor="end" fill="#bae6fd" font-size="16.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch5-lo">↓--°</text>
               </g>
 
-              <!-- Dungeon + Subfloor (Compact lower level) -->
+              <!-- Dungeon + Subfloor (Compact lower level with Daily Min/Max) -->
               <g class="room-group" data-room="temp_and_humidity_ch3">
-                <rect class="room-outline" x="174" y="376" width="180" height="64" rx="7" fill="#14b8a6" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" id="fill-temp_and_humidity_ch3" style="transition: fill 0.25s;" />
-                <text x="184" y="396" fill="#fff" font-size="13" font-weight="800">DUNGEON</text>
-                <text x="344" y="396" text-anchor="end" fill="#fff" font-size="15.5" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-h">--%</text>
-                <text x="264" y="431" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-t">--°</text>
+                <rect class="room-outline" x="174" y="424" width="180" height="90" rx="7" fill="#14b8a6" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" id="fill-temp_and_humidity_ch3" style="transition: fill 0.25s;" />
+                <text x="184" y="444" fill="#fff" font-size="13" font-weight="800">DUNGEON</text>
+                <text x="344" y="444" text-anchor="end" fill="#fff" font-size="15.5" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-h">--%</text>
+                <text x="264" y="481" text-anchor="middle" fill="#fff" font-size="31" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-t">--°</text>
+                <rect x="182" y="489" width="164" height="20" rx="5" fill="rgba(0,0,0,0.24)" />
+                <text x="190" y="504" fill="#fef08a" font-size="13.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-hi">↑--°</text>
+                <text x="338" y="504" text-anchor="end" fill="#bae6fd" font-size="13.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch3-lo">↓--°</text>
               </g>
               <g class="room-group" data-room="temp_and_humidity_ch4">
-                <rect class="room-outline" x="362" y="376" width="180" height="64" rx="7" fill="#06b6d4" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" id="fill-temp_and_humidity_ch4" style="transition: fill 0.25s;" />
-                <text x="372" y="396" fill="#fff" font-size="13" font-weight="800">SUBFLOOR</text>
-                <text x="532" y="396" text-anchor="end" fill="#fff" font-size="15.5" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-h">--%</text>
-                <text x="452" y="431" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-t">--°</text>
+                <rect class="room-outline" x="362" y="424" width="180" height="90" rx="7" fill="#06b6d4" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" id="fill-temp_and_humidity_ch4" style="transition: fill 0.25s;" />
+                <text x="372" y="444" fill="#fff" font-size="13" font-weight="800">SUBFLOOR</text>
+                <text x="532" y="444" text-anchor="end" fill="#fff" font-size="15.5" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-h">--%</text>
+                <text x="452" y="481" text-anchor="middle" fill="#fff" font-size="31" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-t">--°</text>
+                <rect x="370" y="489" width="164" height="20" rx="5" fill="rgba(0,0,0,0.24)" />
+                <text x="378" y="504" fill="#fef08a" font-size="13.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-hi">↑--°</text>
+                <text x="526" y="504" text-anchor="end" fill="#bae6fd" font-size="13.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch4-lo">↓--°</text>
               </g>
 
-              <!-- Detached 35m2 Woodshop Shed -->
-              <polygon points="556,248 684,206 812,248" fill="#3b495e" stroke="rgba(255,255,255,0.58)" stroke-width="2" id="roof-shed" />
-              <text x="684" y="238" text-anchor="middle" fill="rgba(241,245,249,0.85)" font-family="JetBrains Mono" font-size="13.5" font-weight="700">35m²</text>
+              <!-- Detached 35m2 Woodshop Shed (with Daily Min/Max) -->
+              <polygon points="556,268 684,224 812,268" fill="#3b495e" stroke="rgba(255,255,255,0.58)" stroke-width="2" id="roof-shed" />
+              <text x="684" y="258" text-anchor="middle" fill="rgba(241,245,249,0.85)" font-family="JetBrains Mono" font-size="13.5" font-weight="700">35m²</text>
               <g class="room-group" data-room="temp_and_humidity_ch1">
-                <rect class="room-outline" x="562" y="250" width="246" height="116" rx="7" fill="#ef4444" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch1" style="transition: fill 0.25s;" />
-                <text x="574" y="276" fill="#fff" font-size="16" font-weight="800">WOODSHOP SHED</text>
-                <text x="796" y="276" text-anchor="end" fill="#fff" font-size="21" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-h">--%</text>
-                <text x="685" y="346" text-anchor="middle" fill="#fff" font-size="54" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-t">--°</text>
+                <rect class="room-outline" x="562" y="270" width="246" height="144" rx="7" fill="#ef4444" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" id="fill-temp_and_humidity_ch1" style="transition: fill 0.25s;" />
+                <text x="574" y="295" fill="#fff" font-size="16" font-weight="800">WOODSHOP SHED</text>
+                <text x="796" y="295" text-anchor="end" fill="#fff" font-size="21" font-weight="700" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-h">--%</text>
+                <text x="685" y="358" text-anchor="middle" fill="#fff" font-size="56" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-t">--°</text>
+                <rect x="574" y="375" width="222" height="30" rx="7" fill="rgba(0,0,0,0.26)" />
+                <text x="586" y="396" fill="#fef08a" font-size="17.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-hi">↑--°</text>
+                <text x="784" y="396" text-anchor="end" fill="#bae6fd" font-size="17.5" font-weight="800" font-family="JetBrains Mono" id="txt-temp_and_humidity_ch1-lo">↓--°</text>
+              </g>
+
+              <!-- Dedicated Interactive Rain Gauge Card (Tap to open Rain Log) -->
+              <g class="room-group" id="svgRainCard" style="cursor:pointer;">
+                <rect x="562" y="424" width="246" height="90" rx="10" fill="#0c2d48" stroke="rgba(56,189,248,0.72)" stroke-width="1.8" id="svgRainCardBg" style="transition: stroke 0.25s, stroke-width 0.25s;" />
+                <g clip-path="url(#rainCardClip)">
+                  <rect id="svgRainFill" x="562" y="514" width="246" height="0" fill="url(#rainTankG)" style="transition: y 0.5s ease, height 0.5s ease;" />
+                </g>
+                <text x="575" y="447" fill="#bae6fd" font-size="14.5" font-weight="800">💧 RAIN TODAY</text>
+                <text x="796" y="447" text-anchor="end" fill="#38bdf8" font-size="13.5" font-weight="800" font-family="JetBrains Mono">LOG ▸</text>
+                <text x="575" y="497" fill="#ffffff" font-size="32" font-weight="800" font-family="JetBrains Mono" id="txt-rain-daily">0.0mm</text>
+                <text x="796" y="476" text-anchor="end" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="JetBrains Mono">RATE</text>
+                <text x="796" y="498" text-anchor="end" fill="#e0f2fe" font-size="18" font-weight="800" font-family="JetBrains Mono" id="txt-rain-rate">0.0mm/h</text>
               </g>
 
               <!-- High-Contrast Sky HUD Pills -->
@@ -608,7 +643,6 @@
 
         <!-- MOBILE LIVE PLAYHEAD MINI-CHART -->
         <div class="mob-play-chart">
-          <div class="phead" style="margin-bottom:2px;"><span id="mobChartHead">Synchronized 24h Curve</span><button class="rain-pill-btn" id="mobRainBadge" type="button">💧 Rain</button></div>
           <div class="mob-play-wrap"><canvas id="mobPlayChart"></canvas></div>
         </div>
 
@@ -672,7 +706,7 @@
     <button data-mt="charts"><span>∿</span>Charts</button>
   </nav>
 
-  <script src="weather-engine.js?v=20261221b"></script>
+  <script src="weather-engine.js?v=20261221c"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -748,8 +782,6 @@
         histTable: $('histTable'),
         rainModal: $('rainModal'),
         rainSheet: $('rainSheet'),
-        mobRainBadge: $('mobRainBadge'),
-        mobChartHead: $('mobChartHead'),
         resetFocus: $('resetFocus'),
         chartTitle: $('chartTitle'),
         svgStars: $('svgStars'),
@@ -770,13 +802,18 @@
         svgWind: $('svgWind'),
         hudWindBg: $('hudWindBg'),
         hudSolarBg: $('hudSolarBg'),
-        outdoorHi: $('txt-outdoor-hi'),
-        outdoorLo: $('txt-outdoor-lo'),
+        svgRainCard: $('svgRainCard'),
+        svgRainCardBg: $('svgRainCardBg'),
+        svgRainFill: $('svgRainFill'),
+        txtRainDaily: $('txt-rain-daily'),
+        txtRainRate: $('txt-rain-rate'),
       };
       const zoneDom = Object.fromEntries(W.ZONES.map(z => [z.id, {
         fill: $(`fill-${z.id}`),
         t: $(`txt-${z.id}-t`),
         h: $(`txt-${z.id}-h`),
+        hi: $(`txt-${z.id}-hi`),
+        lo: $(`txt-${z.id}-lo`),
       }]));
 
       const playheadPlugin = {
@@ -1049,7 +1086,7 @@
         }
       }
       rainModal.onclick = (e) => { if (e.target === rainModal) closeRainModal(); };
-      document.getElementById('mobRainBadge').onclick = openRainModal;
+      if (dom.svgRainCard) dom.svgRainCard.onclick = openRainModal;
 
       function renderRainModal(loadingMsg = '') {
         const s = engine.state; if (!s) return;
@@ -1336,7 +1373,7 @@
           const u = 1 - cf;
           return [
             u * u * 300 + 2 * u * cf * 546 + cf * cf * 792,
-            u * u * 152 + 2 * u * cf * (-16) + cf * cf * 152,
+            u * u * 174 + 2 * u * cf * (-10) + cf * cf * 174,
           ];
         };
 
@@ -1396,6 +1433,7 @@
         }
 
         const out = zones[0];
+        const dayZones = snap ? snap.dayZones : s.todayZones;
 
         zones.forEach(z => {
           const zd = zoneDom[z.id];
@@ -1403,11 +1441,27 @@
           if (zd.fill) zd.fill.setAttribute('fill', W.tempToColor(z.temp));
           if (zd.t) zd.t.textContent = z.temp !== null ? `${z.temp.toFixed(1)}°` : '--°';
           if (zd.h) zd.h.textContent = z.humidity !== null ? `${z.humidity}%` : '--%';
+          const ext = dayZones?.[z.id];
+          if (zd.hi) zd.hi.textContent = ext?.max != null ? `↑${ext.max.toFixed(1)}°` : '↑--°';
+          if (zd.lo) zd.lo.textContent = ext?.min != null ? `↓${ext.min.toFixed(1)}°` : '↓--°';
         });
 
-        const dayExt = snap ? snap.dayOutdoor : s.todayOutdoor;
-        if (dom.outdoorHi) dom.outdoorHi.textContent = dayExt?.max != null ? `↑${dayExt.max.toFixed(1)}°` : '↑--°';
-        if (dom.outdoorLo) dom.outdoorLo.textContent = dayExt?.min != null ? `↓${dayExt.min.toFixed(1)}°` : '↓--°';
+        // Update dedicated SVG Rain Gauge card (daily rainfall + live rain rate + liquid fill)
+        const dailyRainMm = inst.rain.daily ?? 0;
+        if (dom.txtRainDaily) dom.txtRainDaily.textContent = `${dailyRainMm.toFixed(1)}mm`;
+        if (dom.txtRainRate) {
+          dom.txtRainRate.textContent = `${rainRate.toFixed(1)}mm/h`;
+          dom.txtRainRate.setAttribute('fill', rainRate > 0.1 ? '#7dd3fc' : '#e0f2fe');
+        }
+        if (dom.svgRainFill) {
+          const fillH = dailyRainMm > 0 ? Math.min(78, Math.max(14, Math.round((dailyRainMm / 20) * 76))) : (rainPreview ? 38 : 0);
+          dom.svgRainFill.setAttribute('height', String(fillH));
+          dom.svgRainFill.setAttribute('y', String(514 - fillH));
+        }
+        if (dom.svgRainCardBg) {
+          dom.svgRainCardBg.setAttribute('stroke', isRaining ? '#38bdf8' : 'rgba(56,189,248,0.72)');
+          dom.svgRainCardBg.setAttribute('stroke-width', isRaining ? '2.4' : '1.8');
+        }
 
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0 };
         const isMultiDay = s.rangeId !== '6h' && s.rangeId !== '24h';
@@ -1490,17 +1544,6 @@
         const solarFill = isLight ? 'rgba(250, 204, 21, 0.42)' : 'rgba(250, 204, 21, 0.28)';
         const solarStroke = isLight ? 'rgba(234, 179, 8, 0.78)' : 'rgba(250, 204, 21, 0.65)';
 
-        const focusZone = focusRoom ? s.zones.find(z => z.id === focusRoom) : null;
-        if (dom.mobChartHead) {
-          dom.mobChartHead.textContent = focusZone
-            ? `${focusZone.name} vs Out (${s.rangeId})`
-            : `Synchronized ${s.rangeId} Curve`;
-        }
-        if (dom.mobRainBadge) {
-          dom.mobRainBadge.textContent = rs.windowTotal >= 0.1
-            ? `💧 ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays}d ▸`
-            : `💧 Rain Log ▸`;
-        }
         const getTempAxisBounds = zoneList => {
           let lo = Infinity, hi = -Infinity;
           for (const z of zoneList) {

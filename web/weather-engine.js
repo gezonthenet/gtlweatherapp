@@ -182,6 +182,32 @@
     return { elev, dayFrac, nightFrac, clearSkySolar, isSunUp: elev > -0.833 };
   }
 
+  function hasHistoryPoints(hist) {
+    if (!hist || typeof hist !== 'object' || Array.isArray(hist)) return false;
+    for (const g of Object.keys(hist)) {
+      const grp = hist[g];
+      if (!grp || typeof grp !== 'object') continue;
+      for (const m of Object.keys(grp)) {
+        const list = grp[m]?.list;
+        if (list && typeof list === 'object' && Object.keys(list).length > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function isValidRealtime(rt) {
+    return Boolean(rt && typeof rt === 'object' && !Array.isArray(rt) && Object.keys(rt).length > 0);
+  }
+
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
+      const t = setTimeout(() => { signal?.removeEventListener?.('abort', onAbort); resolve(); }, ms);
+      function onAbort() { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }
+      signal?.addEventListener?.('abort', onAbort, { once: true });
+    });
+  }
+
   class WeatherEngine {
     constructor(options = {}) {
       this.apiBase = options.apiBase || '/api/ecowitt.php';
@@ -213,13 +239,36 @@
       this.listeners.forEach(fn => fn(this.state, meta));
     }
 
-    async apiCall(params, signal) {
+    async apiCall(params, signal, maxRetries = 2) {
       const qs = new URLSearchParams(params).toString();
       const headers = { Accept: 'application/json' };
       if (this.accessKey) headers['X-Weather-Key'] = this.accessKey;
-      const res = await fetch(`${this.apiBase}?${qs}`, { headers, signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
+      const isHist = params.endpoint === 'history';
+      let lastJson = null;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(`${this.apiBase}?${qs}`, { headers, signal });
+        if (res.status === 401 || res.status === 403 || res.status === 400) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        if (!res.ok) {
+          if (attempt < maxRetries) {
+            await sleepAbortable(1150 * (attempt + 1), signal);
+            continue;
+          }
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        lastJson = json;
+        const apiErr = json && json.code !== undefined && Number(json.code) !== 0;
+        const emptyHist = isHist && !hasHistoryPoints(json?.data);
+        if (!apiErr && !emptyHist) return json;
+        if (attempt < maxRetries) {
+          await sleepAbortable(1150 * (attempt + 1), signal);
+          continue;
+        }
+      }
+      return lastJson;
     }
 
     _discoverCacheKey() {
@@ -280,21 +329,29 @@
         await this.loadRange(this.rangeId, true, true);
       }
 
-      // Start visibility-aware background polling (saves mobile battery & avoids overlapping timers)
+      // Start visibility-aware background polling (avoids overlapping Ecowitt requests on wake-up)
       clearInterval(this.realtimeTimer);
       clearInterval(this.historyTimer);
       this.realtimeTimer = setInterval(() => {
-        if (!document.hidden) this.refreshRealtime().catch(() => {});
+        if (document.hidden || this.isLoadingRange) return;
+        if (this.state && !this.state.timestamps.length) {
+          this.loadRange(this.rangeId, false, true).catch(() => {});
+        } else if (Date.now() - this.lastRealtimeAt >= 20000) {
+          this.refreshRealtime().catch(() => {});
+        }
       }, 30000);
       this.historyTimer = setInterval(() => {
-        if (!document.hidden) this.loadRange(this.rangeId, false, true).catch(() => {});
+        if (document.hidden || this.isLoadingRange) return;
+        if (Date.now() - this.lastHistoryAt >= 240000 || (this.state && !this.state.timestamps.length)) {
+          this.loadRange(this.rangeId, false, true).catch(() => {});
+        }
       }, 300000);
 
       if (!this._visHandler && typeof document !== 'undefined') {
         this._visHandler = () => {
-          if (document.hidden || !this.device) return;
+          if (document.hidden || !this.device || this.isLoadingRange) return;
           const now = Date.now();
-          if (now - this.lastHistoryAt > 300000) {
+          if ((this.state && !this.state.timestamps.length) || now - this.lastHistoryAt > 300000) {
             this.loadRange(this.rangeId, false, true).catch(() => {});
           } else if (now - this.lastRealtimeAt > 25000) {
             this.refreshRealtime().catch(() => {});
@@ -312,9 +369,9 @@
       // Serve fresh in-memory cached range immediately when switching ranges back & forth
       if (!force) {
         const hit = this.rangeCache.get(opt.id);
-        if (hit && (Date.now() - hit.ts) < 90000) {
+        if (hit && hasHistoryPoints(hit.hist) && (Date.now() - hit.ts) < 90000) {
           this.rangeId = opt.id;
-          const latestRt = this.state?.rawRealtime || hit.rt;
+          const latestRt = isValidRealtime(this.state?.rawRealtime) ? this.state.rawRealtime : hit.rt;
           this.state = this.buildState(hit.hist, latestRt);
           this.emitState({ realtimeOnly: false, fromCache: true });
           return this.state;
@@ -333,33 +390,53 @@
       if (withStatus) this.emitStatus('history', `Loading ${opt.label} atmospheric telemetry...`, 72);
 
       try {
-        const [histResp, rtResp] = await Promise.all([
-          this.apiCall({
-            endpoint: 'history',
-            mac: this.device.mac,
-            start_date: formatEcowittDate(start),
-            end_date: formatEcowittDate(now),
-            cycle_type: 'auto',
-            call_back: callBack,
-            temp_unitid: '1',
-            rainfall_unitid: '12',
-          }, signal),
-          this.apiCall({
+        // Fetch sequentially (not Promise.all) to respect Ecowitt's 1 req/sec rate limit.
+        // Skip redundant real_time fetch when switching ranges within 10s of a fresh live reading.
+        let rtData = isValidRealtime(this.state?.rawRealtime) ? this.state.rawRealtime : {};
+        const needFreshRt = !isValidRealtime(rtData) || (Date.now() - this.lastRealtimeAt) > 10000;
+        if (needFreshRt) {
+          const rtResp = await this.apiCall({
             endpoint: 'real_time',
             mac: this.device.mac,
             call_back: callBack,
             temp_unitid: '1',
             rainfall_unitid: '12',
-          }, signal),
-        ]);
+          }, signal);
+          if (seq !== this.loadSeq) return this.state;
+          if (isValidRealtime(rtResp?.data)) {
+            rtData = rtResp.data;
+            this.lastRealtimeAt = Date.now();
+          }
+        }
+
+        const histResp = await this.apiCall({
+          endpoint: 'history',
+          mac: this.device.mac,
+          start_date: formatEcowittDate(start),
+          end_date: formatEcowittDate(now),
+          cycle_type: 'auto',
+          call_back: callBack,
+          temp_unitid: '1',
+          rainfall_unitid: '12',
+        }, signal);
 
         if (seq !== this.loadSeq) return this.state;
-        const histData = histResp?.data || {};
-        const rtData = rtResp?.data || {};
+        const freshHist = histResp?.data || {};
+        const histOk = hasHistoryPoints(freshHist);
+
+        // Never overwrite valid existing history with an empty/rate-limited history response
+        if (!histOk && this.state?.rangeId === opt.id && hasHistoryPoints(this.state.rawHistory)) {
+          this.state = this.buildState(this.state.rawHistory, rtData);
+          this.emitState({ realtimeOnly: true });
+          return this.state;
+        }
+
+        const histData = histOk ? freshHist : {};
         this.rangeId = opt.id;
-        this.lastHistoryAt = Date.now();
-        this.lastRealtimeAt = this.lastHistoryAt;
-        this.rangeCache.set(opt.id, { ts: this.lastHistoryAt, hist: histData, rt: rtData });
+        if (histOk) {
+          this.lastHistoryAt = Date.now();
+          this.rangeCache.set(opt.id, { ts: this.lastHistoryAt, hist: histData, rt: rtData });
+        }
 
         if (withStatus) this.emitStatus('ready', 'Calibrating microclimate insights...', 100);
         this.state = this.buildState(histData, rtData);
@@ -374,7 +451,7 @@
       const opt = TIME_OPTIONS.find(t => t.id === rangeId) || TIME_OPTIONS[1];
       const latestRt = this.state?.rawRealtime || {};
       const hit = this.rangeCache.get(opt.id);
-      if (hit && (Date.now() - hit.ts) < 90000) {
+      if (hit && hasHistoryPoints(hit.hist) && (Date.now() - hit.ts) < 90000) {
         return this.buildState(hit.hist, latestRt, opt.id);
       }
       if (!this.device) return null;
@@ -392,7 +469,9 @@
       }, signal);
       const histData = histResp?.data || {};
       const rtData = this.state?.rawRealtime || latestRt;
-      this.rangeCache.set(opt.id, { ts: Date.now(), hist: histData, rt: rtData });
+      if (hasHistoryPoints(histData)) {
+        this.rangeCache.set(opt.id, { ts: Date.now(), hist: histData, rt: rtData });
+      }
       return this.buildState(histData, rtData, opt.id);
     }
 
@@ -405,9 +484,10 @@
         call_back: this.sensorGroups.join(','),
         temp_unitid: '1',
         rainfall_unitid: '12',
-      });
+      }, undefined, 1);
       if (seqAtStart !== this.loadSeq || !this.state) return;
-      const rtData = rtResp?.data || {};
+      if (!isValidRealtime(rtResp?.data)) return;
+      const rtData = rtResp.data;
       this.lastRealtimeAt = Date.now();
       const cached = this.rangeCache.get(this.rangeId);
       if (cached) cached.rt = rtData;

@@ -698,7 +698,7 @@
     <div class="rain-sheet" id="rainSheet"></div>
   </div>
 
-  <script src="weather-engine.js?v=20261221e"></script>
+  <script src="weather-engine.js?v=20261222a"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -927,7 +927,10 @@
         } else if (!isManualSync) {
           isManualSync = true;
           updateLivePill();
-          engine.refreshRealtime().catch(() => {}).finally(() => {
+          const syncOp = (!engine.state?.timestamps?.length)
+            ? engine.loadRange(engine.rangeId, false, true)
+            : engine.refreshRealtime();
+          syncOp.catch(() => {}).finally(() => {
             isManualSync = false;
             updateLivePill();
           });

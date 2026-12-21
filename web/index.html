@@ -305,24 +305,25 @@
     .chart-close-btn { display: none; }
 
     @media (max-width: 1120px) {
-      .main-grid { grid-template-columns: 1fr; }
+      .main-grid { grid-template-columns: 1fr; align-items: stretch; }
     }
 
     /* ===== MOBILE 4D POCKET HOUSE (SCROLL DOWN FOR TABLE, EXPAND FOR FULL CHARTS) ===== */
     @media (max-width: 720px) {
-      html, body { height: auto; min-height: 100dvh; overscroll-behavior-y: auto; }
+      html, body { height: auto; min-height: 100dvh; overscroll-behavior-y: auto; overflow-x: clip; }
       body.charts-open { overflow: hidden; }
       .shell {
+        width: 100%; max-width: 100%;
         padding: 6px 7px calc(14px + env(safe-area-inset-bottom, 0px));
         display: flex; flex-direction: column; gap: 8px;
       }
-      .topbar { padding: 6px 8px; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; }
+      .topbar { padding: 6px 8px; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; width: 100%; }
       .live-pill { padding: 6px 10px; font-size: 11.5px; }
       .seg button { padding: 6px 7.5px; font-size: 11.5px; }
       .hide-mob { display: none !important; }
 
-      .main-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 0; }
-      .panel { padding: 6px 7px; border-radius: 11px; }
+      .main-grid { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 0; width: 100%; }
+      .panel { padding: 6px 7px; border-radius: 11px; width: 100%; min-width: 0; }
       .phead { font-size: 11px; margin-bottom: 5px; }
 
       [data-msec="house"] { display: flex; flex-direction: column; gap: 5px; }

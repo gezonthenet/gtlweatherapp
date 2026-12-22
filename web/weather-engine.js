@@ -473,6 +473,23 @@
     });
   }
 
+  function extractOutdoorPreview(rt) {
+    if (!rt || typeof rt !== 'object') return null;
+    const out = rt.outdoor || {};
+    let temp = toNum(out.temperature?.value);
+    if (temp === null) return null;
+    if (/F/i.test(String(out.temperature?.unit || ''))) temp = +((temp - 32) * 5 / 9).toFixed(1);
+    const rh = toNum(out.humidity?.value);
+    let feels = toNum(out.feels_like?.value);
+    if (feels !== null && /F/i.test(String(out.feels_like?.unit || ''))) feels = +((feels - 32) * 5 / 9).toFixed(1);
+    const windSpeed = convertWindToKmh(rt.wind?.wind_speed?.value, rt.wind?.wind_speed?.unit);
+    const windDir = toNum(rt.wind?.wind_direction?.value);
+    const rtRain = rt.rainfall || rt.rainfall_piezo || {};
+    const rainDaily = convertRainToMm(rtRain.daily?.value, rtRain.daily?.unit) ?? 0;
+    const rainRate = convertRainToMm(rtRain.rain_rate?.value, rtRain.rain_rate?.unit) ?? 0;
+    return { temp, rh, feels, windSpeed, compass: degToCompass(windDir), rainDaily, rainRate };
+  }
+
   class WeatherEngine {
     constructor(options = {}) {
       this.apiBase = options.apiBase || '/api/ecowitt.php';
@@ -491,6 +508,7 @@
       this.isLoadingRange = false;
       this.lastRealtimeAt = 0;
       this.lastHistoryAt = 0;
+      this._lastApiStartAt = 0;
       this._visHandler = null;
       this.todayExtremes = null;
       this._histParseCache = new WeakMap();
@@ -498,8 +516,8 @@
 
     onUpdate(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
     onStatus(fn) { this.statusListeners.add(fn); return () => this.statusListeners.delete(fn); }
-    emitStatus(stage, message, progress) {
-      this.statusListeners.forEach(fn => fn({ stage, message, progress }));
+    emitStatus(stage, message, progress, preview = null) {
+      this.statusListeners.forEach(fn => fn({ stage, message, progress, preview }));
     }
     emitState(meta = {}) {
       this.listeners.forEach(fn => fn(this.state, meta));
@@ -513,6 +531,13 @@
       let lastJson = null;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        // Respect Ecowitt's 1 req/sec rate limit upfront instead of hitting a rate-limit rejection + longer retry
+        const elapsed = Date.now() - this._lastApiStartAt;
+        if (this._lastApiStartAt > 0 && elapsed < 1050) {
+          await sleepAbortable(1050 - elapsed, signal);
+        }
+        this._lastApiStartAt = Date.now();
+
         let res, json;
         try {
           res = await fetch(`${this.apiBase}?${qs}`, { headers, signal });
@@ -561,25 +586,33 @@
     }
 
     _readDiscoverCache() {
-      try {
-        const raw = window.sessionStorage?.getItem(this._discoverCacheKey());
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed?.device?.mac && Array.isArray(parsed.sensorGroups) && parsed.sensorGroups.length && (Date.now() - parsed.ts) < 30 * 60e3) {
-          return parsed;
-        }
-      } catch {}
+      const ttlMs = 7 * 24 * 60 * 60e3; // 7 days — station MAC & sensor list rarely change
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        try {
+          const raw = store?.getItem(this._discoverCacheKey());
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed?.device?.mac && Array.isArray(parsed.sensorGroups) && parsed.sensorGroups.length && (Date.now() - parsed.ts) < ttlMs) {
+            return parsed;
+          }
+        } catch {}
+      }
       return null;
     }
 
     _writeDiscoverCache() {
-      try {
-        window.sessionStorage?.setItem(this._discoverCacheKey(), JSON.stringify({
-          ts: Date.now(),
-          device: this.device,
-          sensorGroups: this.sensorGroups,
-        }));
-      } catch {}
+      const payload = JSON.stringify({
+        ts: Date.now(),
+        device: this.device,
+        sensorGroups: this.sensorGroups,
+      });
+      try { window.localStorage?.setItem(this._discoverCacheKey(), payload); } catch {}
+      try { window.sessionStorage?.setItem(this._discoverCacheKey(), payload); } catch {}
+    }
+
+    _clearDiscoverCache() {
+      try { window.localStorage?.removeItem(this._discoverCacheKey()); } catch {}
+      try { window.sessionStorage?.removeItem(this._discoverCacheKey()); } catch {}
     }
 
     async _discoverStation() {
@@ -589,11 +622,13 @@
       if (!list.length) throw new Error('No weather stations found');
       this.device = list[0];
 
-      this.emitStatus('discover', `Syncing ${this.device.name} sensors...`, 42);
+      this.emitStatus('discover', `Syncing ${this.device.name} sensors...`, 38);
       const infoResp = await this.apiCall({ endpoint: 'info', mac: this.device.mac });
       const lastUpdate = infoResp?.data?.last_update || {};
       this.sensorGroups = Object.keys(lastUpdate).filter(k => k !== 'battery');
       this._writeDiscoverCache();
+      const preview = extractOutdoorPreview(lastUpdate);
+      if (preview) this.emitStatus('live', 'Got live outdoor reading · loading charts...', 58, preview);
     }
 
     async init() {
@@ -605,7 +640,7 @@
           await this.loadRange(this.rangeId, true, true);
         } catch (err) {
           if (String(err?.message || '').includes('401')) throw err;
-          try { window.sessionStorage?.removeItem(this._discoverCacheKey()); } catch {}
+          this._clearDiscoverCache();
           await this._discoverStation();
           await this.loadRange(this.rangeId, true, true);
         }
@@ -672,7 +707,7 @@
       const start = new Date(now.getTime() - opt.ms);
       const callBack = this.sensorGroups.join(',');
 
-      if (withStatus) this.emitStatus('history', `Loading ${opt.label} atmospheric telemetry...`, 72);
+      if (withStatus) this.emitStatus('realtime', 'Reading live outdoor sensors...', 30);
 
       try {
         // Fetch sequentially (not Promise.all) to respect Ecowitt's 1 req/sec rate limit.
@@ -691,7 +726,13 @@
           if (isValidRealtime(rtResp?.data)) {
             rtData = rtResp.data;
             this.lastRealtimeAt = Date.now();
+            if (withStatus) {
+              const preview = extractOutdoorPreview(rtData);
+              this.emitStatus('history', `Loading ${opt.label} charts & history...`, 72, preview);
+            }
           }
+        } else if (withStatus) {
+          this.emitStatus('history', `Loading ${opt.label} charts & history...`, 72, extractOutdoorPreview(rtData));
         }
 
         const histResp = await this.apiCall({

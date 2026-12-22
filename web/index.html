@@ -114,6 +114,21 @@
     .seg button.loading { opacity: 0.65; animation: segPulse 0.85s ease-in-out infinite; }
     @keyframes segPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
     html[data-theme="light"] .seg button.active { color: #ffffff; }
+    .layer-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .layer-toggles button {
+      border: 1px solid var(--border); background: var(--panel2); color: var(--muted);
+      font: 700 11.5px/1 'JetBrains Mono', monospace; padding: 6px 9px; border-radius: 8px;
+      cursor: pointer; transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+    .layer-toggles button:hover { border-color: var(--cyan); color: var(--text); }
+    .layer-toggles button.active { background: var(--cyan); color: #ffffff; border-color: transparent; }
+    .layer-toggles button[data-cm="temp"].active { background: #ea580c; }
+    .layer-toggles button[data-cm="hum"].active { background: #0d9488; }
+    .layer-toggles button[data-cm="rain"].active { background: #0284c7; }
+    .layer-toggles button[data-cm="solar"].active { background: #d97706; }
+    .layer-toggles button[data-cm="uvi"].active { background: #e11d48; }
+    .layer-toggles button[data-cm="wind"].active { background: #2563eb; }
+    .layer-toggles button[data-cm="baro"].active { background: #9333ea; }
     .btn {
       border: 1px solid var(--border); background: var(--panel2); color: var(--text);
       font: 700 12px/1 'JetBrains Mono', monospace; padding: 7px 11px; border-radius: 8px; cursor: pointer;
@@ -314,6 +329,7 @@
       .topbar { padding: 6px 8px; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; width: 100%; }
       .live-pill { padding: 6px 10px; font-size: 11.5px; }
       .seg button { padding: 6px 7.5px; font-size: 11.5px; }
+      .layer-toggles button { padding: 5.5px 7.5px; font-size: 11px; }
       .hide-mob { display: none !important; }
 
       .main-grid { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 0; width: 100%; }
@@ -673,12 +689,14 @@
         <span id="chartTitle">All Zones — Temp (°C) + Rain (mm) · Click to time-travel</span>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <button class="btn" id="resetFocus" style="display:none; padding:4px 8px;">Show All</button>
-          <div class="seg">
-            <button class="active" data-cm="temp">Temp</button>
-            <button data-cm="hum">RH %</button>
-            <button data-cm="rain">💧 Rain</button>
-            <button data-cm="atmo">Solar</button>
-            <button data-cm="wind">Wind</button>
+          <div class="layer-toggles" role="group" aria-label="Chart layers">
+            <button class="active" data-cm="temp" aria-pressed="true">Temp</button>
+            <button data-cm="hum" aria-pressed="false">RH %</button>
+            <button data-cm="rain" aria-pressed="false">💧 Rain</button>
+            <button class="active" data-cm="solar" aria-pressed="true">☀ Solar</button>
+            <button data-cm="uvi" aria-pressed="false">UV</button>
+            <button data-cm="wind" aria-pressed="false">Wind</button>
+            <button data-cm="baro" aria-pressed="false">Baro</button>
           </div>
           <button class="rain-close chart-close-btn" id="closeChartsBtn" type="button" title="Close full charts" aria-label="Close">✕</button>
         </div>
@@ -742,7 +760,7 @@
       let scrubIdx = null;
       let playTimer = null;
       let focusRoom = null;
-      let chartMode = 'temp';
+      let chartLayers = new Set(['temp', 'solar']);
       let stepMins = 15;
       let colMode = 'temp';
       let rainPreview = false;
@@ -931,9 +949,22 @@
         }
       };
 
+      function syncChartLayerButtons() {
+        document.querySelectorAll('[data-cm]').forEach(x => {
+          const on = chartLayers.has(x.dataset.cm);
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
       document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
-        document.querySelectorAll('[data-cm]').forEach(x => x.classList.remove('active')); b.classList.add('active');
-        chartMode = b.dataset.cm; if (engine.state) renderChart(engine.state, { mob: false, main: true });
+        const id = b.dataset.cm;
+        if (chartLayers.has(id)) {
+          if (chartLayers.size > 1) chartLayers.delete(id);
+        } else {
+          chartLayers.add(id);
+        }
+        syncChartLayerButtons();
+        if (engine.state) renderChart(engine.state, { mob: false, main: true });
       });
       document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
         document.querySelectorAll('[data-step]').forEach(x => x.classList.remove('active')); b.classList.add('active');
@@ -1312,8 +1343,8 @@
           if (rainPreview) closeRainModal(); else renderRainModal();
         };
         document.getElementById('openRainChartBtn').onclick = () => promoteAndRun(() => {
-          chartMode = 'rain';
-          document.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('active', x.dataset.cm === 'rain'));
+          chartLayers = new Set(['rain']);
+          syncChartLayerButtons();
           if (window.innerWidth <= 720) {
             openChartsOverlay();
           } else {
@@ -1725,109 +1756,232 @@
         if (!el || el.offsetParent === null) return;
         const zones = focusRoom ? s.zones.filter(z => z.id === focusRoom || z.id === 'outdoor') : s.zones;
         const titleEl = dom.chartTitle;
-        let chartLabels = labels;
-        let datasets = [], yTitle = '°C', extra = {}, dailyDaysMeta = null, mainYBounds = null;
+        const active = chartLayers.size ? chartLayers : new Set(['temp']);
+        const hasTemp = active.has('temp');
+        const hasHum = active.has('hum');
+        const hasRain = active.has('rain');
+        const hasSolar = active.has('solar');
+        const hasUvi = active.has('uvi');
+        const hasWind = active.has('wind');
+        const hasBaro = active.has('baro');
+        const isRainSolo = active.size === 1 && hasRain;
+        const isMultiDayRainSolo = isRainSolo && s.rangeId !== '6h' && s.rangeId !== '24h' && (rs.dailyTotals?.length || 0) >= 2;
 
-        if (chartMode === 'temp') {
-          mainYBounds = getTempAxisBounds(zones);
-          if (titleEl) {
-            const extras = [maxSolar > 0 ? 'Solar' : '', maxOverlayRain > 0 ? `Rain (${rs.windowTotal.toFixed(1)}mm)` : ''].filter(Boolean);
-            titleEl.textContent = extras.length
-              ? `All Zones — Temp (°C) + ${extras.join(' & ')} · Click to time-travel`
-              : 'All Zones — Temperature (°C) · Click chart to time-travel';
-          }
-          datasets = zones.map(z => ({
-            type: 'line', label: z.name, data: s.series.zones[z.id].temp, borderColor: z.color,
-            borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.8 : 1.7, pointRadius: 0, tension: 0.3, spanGaps: true, order: 1
-          }));
-          if (maxOverlayRain > 0) {
-            datasets.push({
-              type: 'bar', label: 'Rain (mm)', data: overlayRain,
-              backgroundColor: 'rgba(14,165,233,0.36)', borderColor: 'rgba(2,132,199,0.72)', borderWidth: 1,
-              borderRadius: 2, barPercentage: 1.0, categoryPercentage: 0.95, yAxisID: 'yRain', order: 10
-            });
-            extra.yRain = {
-              position: 'left', beginAtZero: true, suggestedMax: Math.max(2, maxOverlayRain * 1.6),
-              grid: { display: false }, ticks: { color: '#0284c7' },
-              title: { display: true, text: 'Rain mm', color: '#0284c7' }
-            };
-          }
-          if (maxSolar > 0) {
-            datasets.push({
-              type: 'line', label: 'Solar W/m²', data: solarVals,
-              borderColor: solarStroke, backgroundColor: solarFill, fill: true,
-              borderWidth: 1.3, pointRadius: 0, tension: 0.3, spanGaps: true, yAxisID: 'ySolar', order: 12
-            });
-            extra.ySolar = { position: 'left', display: false, min: 0, max: solarScaleMax };
-          }
-        } else if (chartMode === 'hum') {
-          if (titleEl) titleEl.textContent = 'All Zones — Relative Humidity (%) · Click to time-travel';
-          yTitle = 'RH %';
-          datasets = zones.map(z => ({ label: z.name, data: s.series.zones[z.id].humidity, borderColor: z.color, borderWidth: 1.8, pointRadius: 0, tension: 0.3, spanGaps: true }));
-        } else if (chartMode === 'rain') {
-          const isMultiDay = s.rangeId !== '6h' && s.rangeId !== '24h' && (rs.dailyTotals?.length || 0) >= 2;
+        let chartLabels = labels;
+        let datasets = [];
+        let dailyDaysMeta = null;
+        const scales = {
+          x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 10, maxRotation: 0 } },
+        };
+        let gridClaimed = false;
+        const claimGrid = () => {
+          if (gridClaimed) return { display: false };
+          gridClaimed = true;
+          return { color: gridColor };
+        };
+
+        if (isMultiDayRainSolo) {
+          dailyDaysMeta = rs.dailyTotals;
+          chartLabels = rs.dailyTotals.map(d => d.shortLabel);
+          let running = 0;
+          const cumVals = rs.dailyTotals.map(d => +(running += d.mm).toFixed(1));
+          datasets = [
+            {
+              type: 'bar', label: 'Daily Rain', data: rs.dailyTotals.map(d => d.mm),
+              backgroundColor: 'rgba(14,165,233,0.68)', hoverBackgroundColor: '#0284c7',
+              borderColor: '#0284c7', borderWidth: 1, borderRadius: 5, yAxisID: 'yRain', order: 2, $unit: ' mm'
+            },
+            {
+              type: 'line', label: `Cumulative ${s.rangeId}`, data: cumVals,
+              borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.10)', fill: true,
+              borderWidth: 2, borderDash: [5, 4], pointRadius: 2, tension: 0.25, yAxisID: 'yCum', order: 1, $unit: ' mm'
+            }
+          ];
+          scales.yRain = {
+            position: 'right', beginAtZero: true, grid: claimGrid(),
+            ticks: { color: '#0284c7', callback: v => `${v}mm` },
+            title: { display: true, text: 'Daily mm', color: '#0284c7' }
+          };
+          scales.yCum = {
+            position: 'left', beginAtZero: true, grid: claimGrid(),
+            ticks: { color: '#0f766e', callback: v => `${v}mm` },
+            title: { display: true, text: 'Cumulative mm', color: '#0f766e' }
+          };
           if (titleEl) titleEl.textContent = `💧 Rainfall (${s.rangeId}: ${rs.windowTotal.toFixed(1)}mm · ${rs.rainyDays} wet day${rs.rainyDays === 1 ? '' : 's'}) · Click bar to time-travel`;
-          yTitle = 'mm';
-          if (isMultiDay) {
-            dailyDaysMeta = rs.dailyTotals;
-            chartLabels = rs.dailyTotals.map(d => d.shortLabel);
-            let running = 0;
-            const cumVals = rs.dailyTotals.map(d => +(running += d.mm).toFixed(1));
-            datasets = [
-              {
-                type: 'bar', label: 'Daily Rain (mm)', data: rs.dailyTotals.map(d => d.mm),
-                backgroundColor: 'rgba(14,165,233,0.68)', hoverBackgroundColor: '#0284c7',
-                borderColor: '#0284c7', borderWidth: 1, borderRadius: 5, yAxisID: 'y', order: 2
-              },
-              {
-                type: 'line', label: `Cumulative ${s.rangeId} (mm)`, data: cumVals,
-                borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.10)', fill: true,
-                borderWidth: 2, borderDash: [5, 4], pointRadius: 2, tension: 0.25, yAxisID: 'yCum', order: 1
-              }
-            ];
-            extra = {
-              yCum: {
-                position: 'left', beginAtZero: true, grid: { display: false },
-                ticks: { color: '#0f766e' }, title: { display: true, text: 'Cumulative mm', color: '#0f766e' }
-              }
-            };
-          } else {
-            datasets = [
-              {
-                type: 'bar', label: 'Rain Rate (mm/h)', data: s.series.rainRate.values,
-                backgroundColor: 'rgba(14,165,233,0.55)', borderColor: '#0284c7', borderWidth: 1,
-                borderRadius: 3, yAxisID: 'yRate', order: 2
-              },
-              {
-                type: 'line', label: 'Daily Total (mm)', data: s.series.rainDaily.values,
-                borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.18)', fill: true,
-                borderWidth: 2.2, pointRadius: 0, tension: 0.25, yAxisID: 'y', order: 1
-              }
-            ];
-            extra = {
-              yRate: {
-                position: 'left', beginAtZero: true, grid: { display: false },
-                ticks: { color: '#0284c7' }, title: { display: true, text: 'mm/h', color: '#0284c7' }
-              }
+        } else {
+          const titleParts = [];
+
+          if (hasTemp) {
+            titleParts.push('Temp (°C)');
+            const b = getTempAxisBounds(zones);
+            zones.forEach(z => {
+              datasets.push({
+                type: 'line',
+                label: hasHum ? `${z.short} °C` : z.name,
+                data: s.series.zones[z.id].temp,
+                borderColor: z.color,
+                borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.6 : 1.7,
+                pointRadius: 0, tension: 0.3, spanGaps: true,
+                yAxisID: 'yTemp', order: 1, $unit: '°C'
+              });
+            });
+            scales.yTemp = {
+              position: 'right',
+              min: b.min, max: b.max,
+              grid: claimGrid(),
+              ticks: { color: tickColor, stepSize: b.step, callback: v => `${v}°` },
+              title: { display: true, text: '°C', color: '#ea580c' }
             };
           }
-        } else if (chartMode === 'atmo') {
-          if (titleEl) titleEl.textContent = 'Solar Radiation (W/m²) & UV Index · Click to time-travel';
-          yTitle = 'W/m²';
-          datasets = [
-            { label: 'Solar W/m²', data: s.series.solar.values, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.2)', fill: true, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y', spanGaps: true },
-            { label: 'UV Index', data: s.series.uvi.values, borderColor: '#e11d48', borderWidth: 1.8, pointRadius: 0, yAxisID: 'yU', spanGaps: true },
-          ];
-          extra = { yU: { position: 'left', min: 0, suggestedMax: 12, grid: { display: false }, ticks: { color: '#e11d48' }, title: { display: true, text: 'UV', color: '#e11d48' } } };
-        } else {
-          if (titleEl) titleEl.textContent = 'Wind Gust (km/h) & Barometric Pressure (hPa) · Click to time-travel';
-          yTitle = 'km/h';
-          datasets = [
-            { label: 'Gust km/h', data: s.series.windGust.values, borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.16)', fill: true, borderWidth: 2, pointRadius: 0, yAxisID: 'y', spanGaps: true },
-            { label: 'Pressure hPa', data: s.series.pressure.values, borderColor: '#a855f7', borderWidth: 2, pointRadius: 0, yAxisID: 'yP', spanGaps: true },
-          ];
-          extra = { yP: { position: 'left', grid: { display: false }, ticks: { color: '#a855f7' } } };
+
+          if (hasHum) {
+            titleParts.push(hasTemp ? 'RH % (dashed)' : 'RH (%)');
+            zones.forEach(z => {
+              datasets.push({
+                type: 'line',
+                label: hasTemp ? `${z.short} %` : z.name,
+                data: s.series.zones[z.id].humidity,
+                borderColor: z.color,
+                borderWidth: hasTemp ? (z.id === focusRoom || z.id === 'outdoor' ? 1.8 : 1.3) : 1.8,
+                ...(hasTemp ? { borderDash: [5, 3] } : {}),
+                pointRadius: 0, tension: 0.3, spanGaps: true,
+                yAxisID: 'yHum', order: 2, $unit: '%'
+              });
+            });
+            scales.yHum = {
+              position: hasTemp ? 'left' : 'right',
+              min: 0, max: 100,
+              grid: claimGrid(),
+              ticks: { color: '#0d9488', stepSize: 20, callback: v => `${v}%` },
+              title: { display: true, text: 'RH %', color: '#0d9488' }
+            };
+          }
+
+          if (hasRain) {
+            titleParts.push(`Rain (${rs.windowTotal.toFixed(1)}mm)`);
+            if (isRainSolo) {
+              datasets.push(
+                {
+                  type: 'bar', label: 'Rain Rate', data: s.series.rainRate.values,
+                  backgroundColor: 'rgba(14,165,233,0.55)', borderColor: '#0284c7', borderWidth: 1,
+                  borderRadius: 3, yAxisID: 'yRainRate', order: 6, $unit: ' mm/h'
+                },
+                {
+                  type: 'line', label: 'Daily Total', data: s.series.rainDaily.values,
+                  borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.18)', fill: true,
+                  borderWidth: 2.2, pointRadius: 0, tension: 0.25, yAxisID: 'yRain', order: 5, $unit: ' mm'
+                }
+              );
+              scales.yRain = {
+                position: 'right', beginAtZero: true, grid: claimGrid(),
+                ticks: { color: '#0284c7', callback: v => `${v}mm` },
+                title: { display: true, text: 'Total mm', color: '#0284c7' }
+              };
+              scales.yRainRate = {
+                position: 'left', beginAtZero: true, grid: claimGrid(),
+                ticks: { color: '#0284c7' },
+                title: { display: true, text: 'mm/h', color: '#0284c7' }
+              };
+            } else {
+              datasets.push({
+                type: 'bar', label: 'Rain', data: overlayRain,
+                backgroundColor: 'rgba(14,165,233,0.38)', borderColor: 'rgba(2,132,199,0.75)', borderWidth: 1,
+                borderRadius: 2, barPercentage: 1.0, categoryPercentage: 0.95,
+                yAxisID: 'yRain', order: 10, $unit: ' mm'
+              });
+              scales.yRain = {
+                position: 'left', beginAtZero: true,
+                suggestedMax: Math.max(2, maxOverlayRain * 1.45),
+                grid: claimGrid(),
+                ticks: { color: '#0284c7', maxTicksLimit: 5, callback: v => `${v}mm` },
+                title: { display: true, text: 'Rain mm', color: '#0284c7' }
+              };
+            }
+          }
+
+          if (hasSolar) {
+            titleParts.push('Solar');
+            datasets.push({
+              type: 'line', label: 'Solar', data: solarVals,
+              borderColor: solarStroke,
+              backgroundColor: active.size > 1
+                ? (isLight ? 'rgba(250, 204, 21, 0.24)' : 'rgba(250, 204, 21, 0.18)')
+                : 'rgba(245, 158, 11, 0.22)',
+              fill: true, borderWidth: 1.4, pointRadius: 0, tension: 0.3, spanGaps: true,
+              yAxisID: 'ySolar', order: 12, $unit: ' W/m²'
+            });
+            scales.ySolar = {
+              position: active.size === 1 ? 'right' : 'left',
+              beginAtZero: true,
+              suggestedMax: Math.max(200, Math.ceil((maxSolar || 100) * 1.15 / 100) * 100),
+              grid: claimGrid(),
+              ticks: { color: '#d97706', maxTicksLimit: 5 },
+              title: { display: true, text: 'W/m²', color: '#d97706' }
+            };
+          }
+
+          if (hasUvi) {
+            titleParts.push('UV');
+            datasets.push({
+              type: 'line', label: 'UV Index', data: s.series.uvi.values,
+              borderColor: '#e11d48', borderWidth: 1.8, pointRadius: 0, tension: 0.25, spanGaps: true,
+              yAxisID: 'yUvi', order: 4, $unit: ' UV'
+            });
+            scales.yUvi = {
+              position: 'right', min: 0, suggestedMax: 12,
+              grid: claimGrid(),
+              ticks: { color: '#e11d48', maxTicksLimit: 6 },
+              title: { display: true, text: 'UV', color: '#e11d48' }
+            };
+          }
+
+          if (hasWind) {
+            titleParts.push('Wind');
+            datasets.push(
+              {
+                type: 'line', label: 'Wind Gust', data: s.series.windGust.values,
+                borderColor: '#2563eb',
+                backgroundColor: active.size === 1 ? 'rgba(37,99,235,0.16)' : 'transparent',
+                fill: active.size === 1,
+                borderWidth: 2, pointRadius: 0, tension: 0.25, spanGaps: true,
+                yAxisID: 'yWind', order: 3, $unit: ' km/h'
+              },
+              {
+                type: 'line', label: 'Wind Speed', data: s.series.windSpeed.values,
+                borderColor: '#38bdf8', borderDash: [4, 3],
+                borderWidth: 1.5, pointRadius: 0, tension: 0.25, spanGaps: true,
+                yAxisID: 'yWind', order: 3, $unit: ' km/h'
+              }
+            );
+            scales.yWind = {
+              position: 'right', beginAtZero: true, suggestedMax: 25,
+              grid: claimGrid(),
+              ticks: { color: '#2563eb', maxTicksLimit: 5 },
+              title: { display: true, text: 'km/h', color: '#2563eb' }
+            };
+          }
+
+          if (hasBaro) {
+            titleParts.push('Baro');
+            datasets.push({
+              type: 'line', label: 'Pressure', data: s.series.pressure.values,
+              borderColor: '#9333ea', borderWidth: 2, pointRadius: 0, tension: 0.25, spanGaps: true,
+              yAxisID: 'yPress', order: 5, $unit: ' hPa'
+            });
+            scales.yPress = {
+              position: active.size === 1 ? 'right' : 'left',
+              grid: claimGrid(),
+              ticks: { color: '#9333ea', maxTicksLimit: 5 },
+              title: { display: true, text: 'hPa', color: '#9333ea' }
+            };
+          }
+
+          if (titleEl) {
+            const scope = focusRoom ? (s.zones.find(z => z.id === focusRoom)?.name || 'Zone') : 'All Zones';
+            titleEl.textContent = `${(hasTemp || hasHum) ? `${scope} — ` : ''}${titleParts.join(' + ')} · Click to time-travel`;
+          }
         }
+
         if (chart) chart.destroy();
         chart = new Chart(el, {
           type: 'line',
@@ -1843,19 +1997,21 @@
                 jumpToIndex(targetIdx, false);
               }
             },
-            plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, font: { family: 'JetBrains Mono', size: 10.5 } } } },
-            scales: {
-              x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 10, maxRotation: 0 } },
-              y: {
-                position: 'right',
-                beginAtZero: chartMode === 'rain' || chartMode === 'atmo',
-                ...(mainYBounds ? { min: mainYBounds.min, max: mainYBounds.max } : {}),
-                grid: { color: gridColor },
-                ticks: { color: tickColor, ...(mainYBounds ? { stepSize: mainYBounds.step } : {}) },
-                title: { display: true, text: yTitle, color: tickColor }
-              },
-              ...extra,
-            }
+            plugins: {
+              legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, padding: 8, font: { family: 'JetBrains Mono', size: 10.5 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const v = ctx.parsed?.y;
+                    if (v == null || !Number.isFinite(v)) return null;
+                    const u = ctx.dataset.$unit || '';
+                    const num = u === '%' || u === ' W/m²' ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
+                    return `${ctx.dataset.label}: ${num}${u}`;
+                  }
+                }
+              }
+            },
+            scales,
           }
         });
         chart.$dailyDays = dailyDaysMeta;

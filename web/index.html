@@ -791,8 +791,8 @@
 
               <!-- High-Contrast Sky HUD Pill -->
               <g id="hudSolar">
-                <rect id="hudSolarBg" x="598" y="10" width="210" height="30" rx="9" fill="rgba(15,23,42,0.58)" stroke="rgba(255,255,255,0.28)" stroke-width="1" />
-                <text x="797" y="30" text-anchor="end" fill="#fef08a" font-family="JetBrains Mono" font-size="14" font-weight="700" id="svgSolar">-- W/m² · UV --</text>
+                <rect id="hudSolarBg" x="518" y="10" width="290" height="46" rx="12" fill="rgba(15,23,42,0.64)" stroke="rgba(255,255,255,0.34)" stroke-width="1.3" />
+                <text x="794" y="41" text-anchor="end" fill="#fef08a" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="800" id="svgSolar"><tspan id="svgSolarMain">-- W · </tspan><tspan id="svgUvSpan" font-size="26" font-weight="900" fill="#4ade80">UV --</tspan></text>
               </g>
             </g>
           </svg>
@@ -978,6 +978,8 @@
         sunCorona: $('sunCorona'),
         moonGroup: $('moonGroup'),
         svgSolar: $('svgSolar'),
+        svgSolarMain: $('svgSolarMain'),
+        svgUvSpan: $('svgUvSpan'),
         hudSolarBg: $('hudSolarBg'),
         svgWindCard: $('svgWindCard'),
         svgWindCardBg: $('svgWindCardBg'),
@@ -2084,35 +2086,42 @@
         dom.moonGroup.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
         dom.moonGroup.setAttribute('opacity', !isSunUp ? (isRaining ? '0.35' : (isTwilight ? '0.55' : '0.95')) : '0');
 
-        const uvVal = inst.solar.uvi ?? '--';
-        let nextSolarTxt, nextSolarFill;
+        const uvNum = inst.solar.uvi;
+        const uvVal = uvNum ?? '--';
+        const uvPillColor = uvNum == null ? '#cbd5e1'
+          : (uvNum < 3 ? '#4ade80' : (uvNum < 6 ? '#facc15' : (uvNum < 8 ? '#fb923c' : (uvNum < 11 ? '#f87171' : '#c084fc'))));
+        let nextMainTxt, nextSolarFill;
         if (rainRate > 0.1) {
-          nextSolarTxt = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W · UV ${uvVal}`;
+          nextMainTxt = `🌧 ${rainRate.toFixed(1)}mm/h · ${Math.round(solVal)}W · `;
           nextSolarFill = '#7dd3fc';
         } else if (!isLive && rainStep >= 0.2) {
-          nextSolarTxt = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W · UV ${uvVal}`;
+          nextMainTxt = `🌧 +${rainStep.toFixed(1)}mm · ${Math.round(solVal)}W · `;
           nextSolarFill = '#7dd3fc';
         } else if (rainPreview) {
-          nextSolarTxt = `🌧 Rain Preview · ${Math.round(solVal)} W · UV ${uvVal}`;
+          nextMainTxt = `🌧 Preview · ${Math.round(solVal)}W · `;
           nextSolarFill = '#7dd3fc';
         } else {
-          nextSolarTxt = isNight
-            ? `☽ Night · 0 W/m² · UV ${uvVal}`
+          nextMainTxt = isNight
+            ? `☽ Night · `
             : (isTwilight
-              ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m² · UV ${uvVal}`
-              : `☀ ${Math.round(solVal)} W/m² · UV ${uvVal}`);
+              ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)}W · `
+              : `☀ ${Math.round(solVal)}W · `);
           nextSolarFill = isSunUp ? '#fef08a' : '#e0f2fe';
         }
+        const nextUvTxt = `UV ${uvVal}`;
+        const nextSolarKey = `${nextMainTxt}|${nextUvTxt}`;
         dom.svgSolar.setAttribute('fill', nextSolarFill);
+        if (dom.svgUvSpan) dom.svgUvSpan.setAttribute('fill', uvPillColor);
 
         // Only measure getBBox() when HUD text actually changed to avoid forced SVG reflows while scrubbing
-        if (nextSolarTxt !== lastSolarTxt) {
-          lastSolarTxt = nextSolarTxt;
-          dom.svgSolar.textContent = nextSolarTxt;
+        if (nextSolarKey !== lastSolarTxt) {
+          lastSolarTxt = nextSolarKey;
+          if (dom.svgSolarMain) dom.svgSolarMain.textContent = nextMainTxt;
+          if (dom.svgUvSpan) dom.svgUvSpan.textContent = nextUvTxt;
           try {
             const sb = dom.svgSolar.getBBox();
             if (sb.width > 0) {
-              const sw = sb.width + 22;
+              const sw = sb.width + 28;
               dom.hudSolarBg.setAttribute('width', sw.toFixed(1));
               dom.hudSolarBg.setAttribute('x', (808 - sw).toFixed(1));
             }

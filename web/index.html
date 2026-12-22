@@ -835,7 +835,7 @@
           <div class="layer-toggles" role="group" aria-label="Chart layers">
             <button class="active" data-cm="temp" aria-pressed="true">Temp</button>
             <button data-cm="hum" aria-pressed="false">RH %</button>
-            <button data-cm="rain" aria-pressed="false">💧 Rain</button>
+            <button class="active" data-cm="rain" aria-pressed="true">💧 Rain</button>
             <button class="active" data-cm="solar" aria-pressed="true">☀ Solar</button>
             <button data-cm="uvi" aria-pressed="false">UV</button>
             <button data-cm="wind" aria-pressed="false">Wind</button>
@@ -908,7 +908,7 @@
       let scrubIdx = null;
       let playTimer = null;
       let focusRoom = null;
-      let chartLayers = new Set(['temp', 'solar']);
+      let chartLayers = new Set(['temp', 'rain', 'solar']);
       let stepMins = 15;
       let colMode = 'temp';
       let rainPreview = false;
@@ -2190,6 +2190,8 @@
         const solarScaleMax = Math.max(3600, maxSolar * 3.4);
         const solarFill = isLight ? 'rgba(250, 204, 21, 0.42)' : 'rgba(250, 204, 21, 0.28)';
         const solarStroke = isLight ? 'rgba(234, 179, 8, 0.78)' : 'rgba(250, 204, 21, 0.65)';
+        const rainFill = isLight ? 'rgba(14, 165, 233, 0.36)' : 'rgba(56, 189, 248, 0.28)';
+        const rainStroke = isLight ? 'rgba(2, 132, 199, 0.85)' : 'rgba(56, 189, 248, 0.82)';
 
         const getTempAxisBounds = zoneList => {
           let lo = Infinity, hi = -Infinity;
@@ -2236,17 +2238,18 @@
           }));
           if (maxOverlayRain > 0) {
             mDatasets.push({
-              type: 'bar',
+              type: 'line',
               label: 'Rain',
               data: overlayRain,
-              backgroundColor: 'rgba(14,165,233,0.44)',
-              borderColor: 'rgba(2,132,199,0.75)',
-              borderWidth: 1,
-              borderRadius: 2,
-              barPercentage: 1.0,
-              categoryPercentage: 0.95,
+              borderColor: rainStroke,
+              backgroundColor: rainFill,
+              fill: true,
+              borderWidth: 1.5,
+              pointRadius: 0,
+              tension: 0.25,
+              spanGaps: true,
               yAxisID: 'yRain',
-              order: 10,
+              order: 11,
             });
           }
           if (maxSolar > 0) {
@@ -2406,7 +2409,7 @@
             };
           }
 
-          if (hasRain) {
+          if (hasRain && (isRainSolo || maxOverlayRain > 0)) {
             titleParts.push(`Rain (${rs.windowTotal.toFixed(1)}mm)`);
             if (isRainSolo) {
               datasets.push(
@@ -2433,14 +2436,14 @@
               };
             } else {
               datasets.push({
-                type: 'bar', label: 'Rain', data: overlayRain,
-                backgroundColor: 'rgba(14,165,233,0.38)', borderColor: 'rgba(2,132,199,0.75)', borderWidth: 1,
-                borderRadius: 2, barPercentage: 1.0, categoryPercentage: 0.95,
-                yAxisID: 'yRain', order: 10, $unit: ' mm'
+                type: 'line', label: 'Rain', data: overlayRain,
+                borderColor: rainStroke, backgroundColor: rainFill, fill: true,
+                borderWidth: 1.6, pointRadius: 0, tension: 0.25, spanGaps: true,
+                yAxisID: 'yRain', order: 11, $unit: ' mm'
               });
               scales.yRain = {
                 position: 'left', beginAtZero: true,
-                suggestedMax: Math.max(2, maxOverlayRain * 1.45),
+                suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
                 grid: claimGrid(),
                 ticks: { color: '#0284c7', maxTicksLimit: 5, callback: v => `${v}mm` },
                 title: { display: true, text: 'Rain mm', color: '#0284c7' }

@@ -2084,22 +2084,23 @@
         dom.moonGroup.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
         dom.moonGroup.setAttribute('opacity', !isSunUp ? (isRaining ? '0.35' : (isTwilight ? '0.55' : '0.95')) : '0');
 
+        const uvVal = inst.solar.uvi ?? '--';
         let nextSolarTxt, nextSolarFill;
         if (rainRate > 0.1) {
-          nextSolarTxt = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W`;
+          nextSolarTxt = `🌧 ${rainRate.toFixed(1)} mm/h · ${Math.round(solVal)} W · UV ${uvVal}`;
           nextSolarFill = '#7dd3fc';
         } else if (!isLive && rainStep >= 0.2) {
-          nextSolarTxt = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W`;
+          nextSolarTxt = `🌧 +${rainStep.toFixed(1)} mm · ${Math.round(solVal)} W · UV ${uvVal}`;
           nextSolarFill = '#7dd3fc';
         } else if (rainPreview) {
-          nextSolarTxt = `🌧 Rain Preview · ${Math.round(solVal)} W`;
+          nextSolarTxt = `🌧 Rain Preview · ${Math.round(solVal)} W · UV ${uvVal}`;
           nextSolarFill = '#7dd3fc';
         } else {
           nextSolarTxt = isNight
-            ? `☽ Night · 0 W/m²`
+            ? `☽ Night · 0 W/m² · UV ${uvVal}`
             : (isTwilight
-              ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m²`
-              : `☀ ${Math.round(solVal)} W/m² · UV ${inst.solar.uvi ?? '--'}`);
+              ? `◐ ${sun.dayFrac < 0.5 ? 'Dawn' : 'Dusk'} · ${Math.round(solVal)} W/m² · UV ${uvVal}`
+              : `☀ ${Math.round(solVal)} W/m² · UV ${uvVal}`);
           nextSolarFill = isSunUp ? '#fef08a' : '#e0f2fe';
         }
         dom.svgSolar.setAttribute('fill', nextSolarFill);

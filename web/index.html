@@ -278,6 +278,94 @@
       animation: rainSlide 1.1s ease-in-out infinite;
     }
     @keyframes rainSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+
+    /* ===== FIREFIGHTER WEATHER WATCH BUTTON & MODAL ===== */
+    .fire-btn {
+      width: 31px; height: 31px; border-radius: 9px; flex-shrink: 0;
+      display: grid; place-items: center; padding: 0; cursor: pointer;
+      font-size: 16px; line-height: 1;
+      border: 1px solid rgba(239, 68, 68, 0.36);
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(239, 68, 68, 0.12));
+      transition: transform 0.14s, border-color 0.15s, box-shadow 0.2s;
+    }
+    .fire-btn:hover { transform: translateY(-1px); border-color: #ef4444; box-shadow: 0 2px 10px rgba(239, 68, 68, 0.28); }
+    .fire-btn.alert {
+      border-color: #ef4444;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.34), rgba(239, 68, 68, 0.32));
+      animation: firePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes firePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+    }
+
+    #fireModal {
+      display: none; position: fixed; inset: 0; z-index: 185;
+      background: rgba(12, 8, 6, 0.66); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 12px;
+    }
+    #fireModal.open { display: flex; }
+    .fire-sheet {
+      width: 100%; max-width: 560px; max-height: 90dvh; overflow: auto;
+      background: var(--panel); border: 1px solid rgba(239, 68, 68, 0.42);
+      border-radius: 18px; padding: 14px 15px 15px;
+      box-shadow: 0 20px 54px rgba(220, 38, 38, 0.24);
+    }
+    .fire-badge {
+      display: inline-block; padding: 3px 8px; border-radius: 99px; margin-top: 4px;
+      font: 800 10px/1.2 'JetBrains Mono', monospace; letter-spacing: 0.04em;
+    }
+    .fire-badge.extreme { background: rgba(220, 38, 38, 0.22); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.55); }
+    .fire-badge.high { background: rgba(249, 115, 22, 0.22); color: #ea580c; border: 1px solid rgba(249, 115, 22, 0.52); }
+    .fire-badge.elevated { background: rgba(245, 158, 11, 0.18); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.48); }
+    .fire-badge.quiet { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.38); }
+    .fire-30-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .fire-30 {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; text-align: center;
+    }
+    .fire-30 .k { font: 700 9.5px/1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; }
+    .fire-30 .v { font: 800 15px/1.2 'JetBrains Mono', monospace; margin-top: 3px; color: var(--text); }
+    .fire-30 .s { font: 600 9.5px/1.2 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+    .fire-30.hit-live { border-color: rgba(239, 68, 68, 0.65); background: rgba(239, 68, 68, 0.13); }
+    .fire-30.hit-live .v { color: #ef4444; }
+    .fire-30.hit-win { border-color: rgba(249, 115, 22, 0.52); background: rgba(249, 115, 22, 0.1); }
+    .fire-30.hit-win .v { color: #ea580c; }
+    .fire-chart-card {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 10px 8px; margin-bottom: 10px;
+    }
+    .fire-chart-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+      font: 700 10px/1.2 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; margin-bottom: 6px;
+    }
+    .fire-chart-legend { display: flex; gap: 8px; font: 700 9.5px/1 'JetBrains Mono', monospace; text-transform: none; }
+    .fire-chart-wrap { position: relative; height: 215px; width: 100%; }
+    .fire-duro-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+    .fire-duro {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px;
+    }
+    .fire-duro.hot { border-color: rgba(239, 68, 68, 0.5); background: linear-gradient(135deg, rgba(249, 115, 22, 0.12), rgba(239, 68, 68, 0.08)); }
+    .fire-duro .k { font: 700 9.5px/1.1 'JetBrains Mono', monospace; color: var(--muted); text-transform: uppercase; }
+    .fire-duro .v { font: 800 18px/1.2 'JetBrains Mono', monospace; margin-top: 3px; color: var(--text); }
+    .fire-duro.hot .v { color: #ef4444; }
+    .fire-duro .s { font: 10px/1.25 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+    .fire-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+    .fire-peak-btn {
+      cursor: pointer; border-color: rgba(249, 115, 22, 0.52);
+      background: linear-gradient(90deg, rgba(249, 115, 22, 0.16), rgba(239, 68, 68, 0.10));
+    }
+    .fire-peak-btn:hover { border-color: #ef4444; }
+    .fire-loader {
+      display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(239, 68, 68, 0.10));
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      font: 700 11.5px/1.3 'JetBrains Mono', monospace; color: #ea580c;
+    }
+    .fire-loader .rain-progress { background: rgba(239, 68, 68, 0.18); }
+    .fire-loader .rain-progress-bar { background: linear-gradient(90deg, #fb923c, #ef4444, #fb923c); }
+    .fire-note {
+      font: 10px/1.35 'JetBrains Mono', monospace; color: var(--muted); text-align: center; opacity: 0.85;
+    }
     .rain-body.is-loading { opacity: 0.32; pointer-events: none; transition: opacity 0.2s; }
 
     .ins-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
@@ -326,9 +414,10 @@
         padding: 6px 7px calc(14px + env(safe-area-inset-bottom, 0px));
         display: flex; flex-direction: column; gap: 8px;
       }
-      .topbar { padding: 6px 8px; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; width: 100%; }
-      .live-pill { padding: 6px 10px; font-size: 11.5px; }
-      .seg button { padding: 6px 7.5px; font-size: 11.5px; }
+      .topbar { padding: 6px 8px; margin-bottom: 0; gap: 5px; flex-wrap: nowrap; width: 100%; }
+      .live-pill { padding: 6px 9px; font-size: 11px; }
+      .fire-btn { width: 28px; height: 28px; font-size: 15px; border-radius: 8px; }
+      .seg button { padding: 6px 7px; font-size: 11px; }
       .layer-toggles button { padding: 5.5px 7.5px; font-size: 11px; }
       .hide-mob { display: none !important; }
 
@@ -403,6 +492,7 @@
     <header class="topbar">
       <button class="live-pill" id="liveBtn">● LIVE</button>
       <div class="ctrl">
+        <button class="fire-btn" id="fireBtn" type="button" title="Firefighter Weather Watch (Crossover & 30-30-30)" aria-label="Firefighter Weather Watch">👩‍🚒</button>
         <div class="seg" id="rangeSeg"></div>
         <div class="seg hide-mob">
           <button data-th="dark">Dark</button>
@@ -710,7 +800,12 @@
     <div class="rain-sheet" id="rainSheet"></div>
   </div>
 
-  <script src="weather-engine.js?v=20261222b"></script>
+  <!-- FIREFIGHTER WEATHER WATCH MODAL -->
+  <div id="fireModal" role="dialog" aria-modal="true" aria-label="Firefighter Weather Watch">
+    <div class="fire-sheet" id="fireSheet"></div>
+  </div>
+
+  <script src="weather-engine.js?v=20261222c"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -788,6 +883,9 @@
         histTable: $('histTable'),
         rainModal: $('rainModal'),
         rainSheet: $('rainSheet'),
+        fireBtn: $('fireBtn'),
+        fireModal: $('fireModal'),
+        fireSheet: $('fireSheet'),
         resetFocus: $('resetFocus'),
         chartTitle: $('chartTitle'),
         svgStars: $('svgStars'),
@@ -1011,15 +1109,25 @@
       if (dom.closeChartsBtn) dom.closeChartsBtn.onclick = closeChartsOverlay;
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (dom.rainModal.classList.contains('open')) closeRainModal();
+        if (dom.fireModal.classList.contains('open')) closeFireModal();
+        else if (dom.rainModal.classList.contains('open')) closeRainModal();
         else if (document.body.classList.contains('charts-open')) closeChartsOverlay();
       });
 
+      function updateFireButtonAlert(s) {
+        if (!dom.fireBtn || !s) return;
+        const out = s.zones?.[0];
+        const isLiveCross = out?.temp != null && out?.humidity != null && (out.temp > out.humidity || (out.temp >= 30 && out.humidity <= 30));
+        dom.fireBtn.classList.toggle('alert', Boolean(isLiveCross));
+      }
+
       function renderAll(s, meta = {}) {
+        updateFireButtonAlert(s);
         if (meta.realtimeOnly) {
           // Non-destructive 30s live tick: keep charts & table scroll position untouched
           renderSnapshot();
           if (dom.rainModal.classList.contains('open') && !rainLoading) renderRainModal();
+          if (dom.fireModal.classList.contains('open') && !fireLoading) renderFireModal();
           return;
         }
         const maxIdx = Math.max(0, s.timestamps.length - 1);
@@ -1036,6 +1144,7 @@
         renderTable(s);
         renderChart(s);
         if (dom.rainModal.classList.contains('open') && !rainLoading) renderRainModal();
+        if (dom.fireModal.classList.contains('open') && !fireLoading) renderFireModal();
       }
 
       function updateLivePill() {
@@ -1352,6 +1461,393 @@
             document.querySelector('[data-msec="charts"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         });
+      }
+
+      const fireModal = dom.fireModal;
+      let fireLoading = false;
+      let fireModalState = null;
+      let fireAbortController = null;
+      let fireChart = null;
+
+      function closeFireModal() {
+        fireModal.classList.remove('open');
+        if (fireAbortController) { fireAbortController.abort(); fireAbortController = null; }
+        if (fireChart) { fireChart.destroy(); fireChart = null; }
+        fireModalState = null;
+      }
+
+      async function loadFirePreview(rid) {
+        if (fireAbortController) fireAbortController.abort();
+        fireAbortController = new AbortController();
+        return engine.fetchRangePreview(rid, fireAbortController.signal);
+      }
+
+      async function openFireModal() {
+        const s = engine.state; if (!s) return;
+        fireModalState = s;
+        fireModal.classList.add('open');
+        if (engine.rangeId === '6h') {
+          fireLoading = true;
+          renderFireModal('Loading full 24h fire weather crossover...');
+          try {
+            const nextState = await loadFirePreview('24h');
+            if (nextState && fireModal.classList.contains('open')) fireModalState = nextState;
+          } catch {} finally {
+            fireLoading = false;
+            if (fireModal.classList.contains('open')) renderFireModal();
+          }
+        } else {
+          renderFireModal();
+        }
+      }
+      if (dom.fireBtn) dom.fireBtn.onclick = openFireModal;
+      fireModal.onclick = (e) => { if (e.target === fireModal) closeFireModal(); };
+
+      function renderFireModal(loadingMsg = '') {
+        const s = fireModalState || engine.state; if (!s) return;
+        const fw = W.analyzeFireWeather(s);
+        if (!fw) return;
+        const lv = fw.live;
+        const wn = fw.window;
+        const ws = fw.windShift;
+
+        const t30Cls = lv.temp != null && lv.temp >= 30 ? 'hit-live' : (wn.maxTemp != null && wn.maxTemp >= 30 ? 'hit-win' : '');
+        const rh30Cls = lv.rh != null && lv.rh <= 30 ? 'hit-live' : (wn.minRh != null && wn.minRh <= 30 ? 'hit-win' : '');
+        const w30Cls = Math.max(lv.wind ?? 0, lv.gust ?? 0) >= 30 ? 'hit-live' : ((wn.maxGust ?? 0) >= 30 ? 'hit-win' : '');
+
+        const fireRanges = ['24h', '48h', '7d', '1m'].map(rid =>
+          `<button class="${s.rangeId === rid ? 'active' : ''}" data-frid="${rid}">${rid}</button>`
+        ).join('');
+
+        const loaderHtml = loadingMsg ? `
+          <div class="fire-loader" role="status" aria-live="polite">
+            <span>🔥 ${loadingMsg}</span>
+            <div class="rain-progress"><div class="rain-progress-bar"></div></div>
+          </div>` : '';
+
+        const crossDurTxt = W.formatDurationSec(wn.crossoverSec);
+        const crossStreakTxt = wn.crossoverMaxStreakSec > 0
+          ? `Longest streak ${W.formatDurationSec(wn.crossoverMaxStreakSec)}${wn.crossoverDays > 1 ? ` · ${wn.crossoverDays}d` : ''}`
+          : (wn.peakCrossover ? `Closest: ${wn.peakCrossover.temp.toFixed(1)}° vs ${Math.round(wn.peakCrossover.rh)}%` : 'No crossover in window');
+
+        const hd30DurTxt = W.formatDurationSec(wn.hotDry30Sec);
+        const hd30SubTxt = wn.hotDry30Sec > 0
+          ? `Longest streak ${W.formatDurationSec(wn.hotDry30MaxStreakSec)}${wn.rule303030Sec > 0 ? ` · 30-30-30: ${W.formatDurationSec(wn.rule303030Sec)}` : ''}`
+          : `Peak ${wn.maxTemp != null ? wn.maxTemp.toFixed(1) + '°' : '--'} / Min RH ${wn.minRh != null ? Math.round(wn.minRh) + '%' : '--'}`;
+
+        const windRot = lv.dir != null ? lv.dir : 0;
+        const shiftTxt = ws
+          ? (ws.isSharp ? `⚠️ ${ws.prevCompass} → ${lv.compass} (${ws.deltaDeg}° shift!)` : `1h ago: ${ws.prevCompass} (${ws.deltaDeg}° diff)`)
+          : `Gust ${lv.gust ?? '--'} km/h`;
+        const shiftColor = ws?.isSharp ? '#ef4444' : 'var(--muted)';
+
+        const pressDeltaTxt = lv.pressDelta3h != null
+          ? `${lv.pressTrend} (${lv.pressDelta3h > 0 ? '+' : ''}${lv.pressDelta3h} hPa / 3h)`
+          : lv.pressTrend;
+        const pressHint = (lv.pressDelta3h ?? 0) <= -1.5 ? 'Pre-frontal drop — watch wind shift' : pressDeltaTxt;
+
+        const peak = wn.peakCrossover;
+        const peakHtml = peak ? `
+          <div class="rfact wide fire-peak-btn" id="visitFirePeakBtn" style="margin-bottom:10px;">
+            <div class="k">🔥 Peak Fire Weather (${s.rangeId}) · Tap to Time-Travel</div>
+            <div class="v" style="color:#ea580c;">${W.formatFullTime(peak.ts)} · ${peak.temp.toFixed(1)}°C / ${Math.round(peak.rh)}% RH (${peak.margin > 0 ? '+' : ''}${peak.margin}) →</div>
+            <div class="s">${peak.margin > 0 ? 'Crossover peak' : 'Driest/warmest margin'}${peak.gust != null ? ` · Gust ${peak.gust} km/h ${W.degToCompass(peak.dir)}` : ''}</div>
+          </div>` : '';
+
+        if (fireChart) { fireChart.destroy(); fireChart = null; }
+
+        dom.fireSheet.innerHTML = `
+          <div class="rain-head">
+            <div>
+              <h2>👩‍🚒 Fire Weather Watch</h2>
+              <div class="rsub">${fw.status.sub}</div>
+              <span class="fire-badge ${fw.status.level}">${fw.status.badge}</span>
+            </div>
+            <button class="rain-close" id="closeFireBtn" title="Close">✕</button>
+          </div>
+
+          ${loaderHtml}
+
+          <div class="rain-body ${loadingMsg ? 'is-loading' : ''}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;">
+              <span style="font:700 10px/1 'JetBrains Mono',monospace;color:var(--muted);text-transform:uppercase;">30-30-30 &amp; Crossover Window</span>
+              <div class="seg" id="fireRangeSeg">${fireRanges}</div>
+            </div>
+
+            <div class="fire-30-row">
+              <div class="fire-30 ${t30Cls}">
+                <div class="k">🌡 Temp ≥ 30°</div>
+                <div class="v">${lv.temp != null ? lv.temp.toFixed(1) + '°' : '--'}</div>
+                <div class="s">Peak ${wn.maxTemp != null ? wn.maxTemp.toFixed(1) + '°' : '--'}</div>
+              </div>
+              <div class="fire-30 ${rh30Cls}">
+                <div class="k">💧 RH ≤ 30%</div>
+                <div class="v">${lv.rh != null ? Math.round(lv.rh) + '%' : '--'}</div>
+                <div class="s">Min ${wn.minRh != null ? Math.round(wn.minRh) + '%' : '--'}</div>
+              </div>
+              <div class="fire-30 ${w30Cls}">
+                <div class="k">💨 Wind ≥ 30</div>
+                <div class="v">${lv.gust != null ? lv.gust : (lv.wind ?? '--')}<span style="font-size:10px;color:var(--muted)">km/h</span></div>
+                <div class="s">Peak ${wn.maxGust != null ? wn.maxGust + ' km/h' : '--'}</div>
+              </div>
+            </div>
+
+            <div class="fire-chart-card">
+              <div class="fire-chart-head">
+                <span>Crossover Chart · Temp (°C) vs RH (%)</span>
+                <div class="fire-chart-legend">
+                  <span style="color:#f97316;">━ Temp °C</span>
+                  <span style="color:#0d9488;">━ RH %</span>
+                  <span style="color:#ef4444;">■ T &gt; RH</span>
+                </div>
+              </div>
+              <div class="fire-chart-wrap"><canvas id="fireCrossChart"></canvas></div>
+            </div>
+
+            <div class="fire-duro-row">
+              <div class="fire-duro ${wn.crossoverSec > 0 ? 'hot' : ''}">
+                <div class="k">🔥 Temp &gt; RH Crossover</div>
+                <div class="v">${crossDurTxt}</div>
+                <div class="s">${crossStreakTxt}</div>
+              </div>
+              <div class="fire-duro ${wn.hotDry30Sec > 0 ? 'hot' : ''}">
+                <div class="k">🚨 &gt;30°C &amp; &lt;30% RH</div>
+                <div class="v">${hd30DurTxt}</div>
+                <div class="s">${hd30SubTxt}</div>
+              </div>
+            </div>
+
+            ${peakHtml}
+
+            <div class="fire-grid">
+              <div class="rfact">
+                <div class="k">Fine Fuel Moisture (McArthur)</div>
+                <div class="v" style="color:${lv.fdfm != null && lv.fdfm < 7 ? '#ef4444' : 'var(--text)'}">${lv.fdfm != null ? lv.fdfm + '%' : '--'}</div>
+                <div class="s">${lv.fdfmMeta.label}${wn.minFdfm != null ? ` · Driest ${wn.minFdfm}%` : ''}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Air Drying Power (VPD)</div>
+                <div class="v" style="color:${lv.vpd != null && lv.vpd >= 2.5 ? '#ea580c' : 'var(--text)'}">${lv.vpd != null ? lv.vpd.toFixed(2) + ' kPa' : '--'}</div>
+                <div class="s">${lv.vpdMeta.label}${wn.maxVpd != null ? ` · Peak ${wn.maxVpd.toFixed(1)}` : ''}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Wind &amp; Shift Watch</div>
+                <div class="v" style="display:flex;align-items:center;gap:6px;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
+                    <circle cx="12" cy="12" r="10" fill="none" stroke="var(--border)" stroke-width="1.6"/>
+                    <text x="12" y="6.2" text-anchor="middle" fill="var(--muted)" font-size="5" font-weight="800" font-family="JetBrains Mono">N</text>
+                    <g transform="rotate(${windRot} 12 12)">
+                      <polygon points="12,5 15,15 12,13 9,15" fill="#ef4444"/>
+                    </g>
+                  </svg>
+                  <span>${lv.compass} ${lv.wind ?? '--'}<span style="font-size:10px;color:var(--muted)">km/h</span></span>
+                </div>
+                <div class="s" style="color:${shiftColor}">${shiftTxt}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Dew Point Spread</div>
+                <div class="v">${lv.dewSpread != null ? lv.dewSpread.toFixed(1) + '°C' : '--'}</div>
+                <div class="s">Dew Pt ${lv.dew != null ? lv.dew.toFixed(1) + '°C' : '--'} · ${lv.dewSpread != null && lv.dewSpread >= 18 ? 'Bone-dry air' : 'Normal spread'}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Barometer (Front Watch)</div>
+                <div class="v">${lv.press != null ? lv.press + ' hPa' : '--'}</div>
+                <div class="s">${pressHint}</div>
+              </div>
+              <div class="rfact">
+                <div class="k">Solar Load &amp; Rain</div>
+                <div class="v">${lv.solar != null ? Math.round(lv.solar) + ' W/m²' : '--'}</div>
+                <div class="s">Rain ${lv.rainDaily.toFixed(1)}mm today · ${lv.rainWeekly.toFixed(1)}mm wk</div>
+              </div>
+            </div>
+
+            <div class="fire-note">Local station metrics only — always check VicEmergency &amp; BOM for official Fire Danger Ratings.</div>
+          </div>
+        `;
+
+        // Build Crossover Chart (Temp °C and RH % on the SAME Y-axis!)
+        const fCanvas = document.getElementById('fireCrossChart');
+        if (fCanvas && s.timestamps.length) {
+          const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          const fGrid = isLight ? 'rgba(20,22,26,0.08)' : 'rgba(148,163,184,0.10)';
+          const fTick = isLight ? '#5a606c' : '#8494b0';
+          const tData = s.series.zones.outdoor?.temp || [];
+          const hData = s.series.zones.outdoor?.humidity || [];
+          const flags = wn.crossoverFlags || [];
+          const fLabels = s.timestamps.map(ts => W.formatShortTime(ts, s.rangeId));
+
+          const fireCrossoverPlugin = {
+            id: 'fireCrossover',
+            beforeDatasetsDraw(ch) {
+              const { ctx, chartArea, scales } = ch;
+              if (!chartArea || !scales.y) return;
+              const { left, right, top, bottom } = chartArea;
+              const tMeta = ch.getDatasetMeta(0);
+              const hMeta = ch.getDatasetMeta(1);
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(left, top, right - left, bottom - top);
+              ctx.clip();
+
+              // 1. Vertical highlight bands for Crossover (orange) & 30/30 (crimson)
+              if (tMeta?.data?.length) {
+                const pts = tMeta.data;
+                for (let i = 0; i < pts.length; i++) {
+                  const fl = flags[i];
+                  if (!fl) continue;
+                  const xPrev = i > 0 ? (pts[i - 1].x + pts[i].x) / 2 : left;
+                  const xNext = i < pts.length - 1 ? (pts[i].x + pts[i + 1].x) / 2 : right;
+                  ctx.fillStyle = fl === 2 ? 'rgba(220, 38, 38, 0.20)' : 'rgba(249, 115, 22, 0.13)';
+                  ctx.fillRect(xPrev, top, Math.max(1.5, xNext - xPrev), bottom - top);
+                }
+              }
+
+              // 2. Exact crossover lens fill between Temp & RH whenever Temp > RH
+              if (tMeta?.data?.length && hMeta?.data?.length) {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+                for (let i = 0; i < tData.length - 1; i++) {
+                  const t0 = tData[i], h0 = hData[i], t1 = tData[i + 1], h1 = hData[i + 1];
+                  const tp0 = tMeta.data[i], tp1 = tMeta.data[i + 1];
+                  const hp0 = hMeta.data[i], hp1 = hMeta.data[i + 1];
+                  if (t0 == null || h0 == null || t1 == null || h1 == null || !tp0 || !tp1 || !hp0 || !hp1) continue;
+                  const c0 = t0 > h0, c1 = t1 > h1;
+                  if (!c0 && !c1) continue;
+                  ctx.beginPath();
+                  if (c0 && c1) {
+                    ctx.moveTo(tp0.x, tp0.y);
+                    ctx.lineTo(tp1.x, tp1.y);
+                    ctx.lineTo(hp1.x, hp1.y);
+                    ctx.lineTo(hp0.x, hp0.y);
+                  } else {
+                    const denom = (t1 - t0) - (h1 - h0);
+                    const f = denom !== 0 ? Math.max(0, Math.min(1, (h0 - t0) / denom)) : 0.5;
+                    const xc = tp0.x + (tp1.x - tp0.x) * f;
+                    const yc = tp0.y + (tp1.y - tp0.y) * f;
+                    if (c0) {
+                      ctx.moveTo(tp0.x, tp0.y);
+                      ctx.lineTo(xc, yc);
+                      ctx.lineTo(hp0.x, hp0.y);
+                    } else {
+                      ctx.moveTo(xc, yc);
+                      ctx.lineTo(tp1.x, tp1.y);
+                      ctx.lineTo(hp1.x, hp1.y);
+                    }
+                  }
+                  ctx.closePath();
+                  ctx.fill();
+                }
+              }
+
+              // 3. Horizontal dashed 30°C / 30% reference line
+              const y30 = scales.y.getPixelForValue(30);
+              if (y30 >= top && y30 <= bottom) {
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.52)';
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(left, y30);
+                ctx.lineTo(right, y30);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.font = '700 9.5px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#ef4444';
+                ctx.fillText('30°C / 30%', left + 5, y30 - 4);
+              }
+              ctx.restore();
+            }
+          };
+
+          fireChart = new Chart(fCanvas, {
+            type: 'line',
+            data: {
+              labels: fLabels,
+              datasets: [
+                {
+                  label: 'Outside Temp', data: tData,
+                  borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.12)',
+                  borderWidth: 2.4, pointRadius: 0, tension: 0.3, spanGaps: true, order: 1,
+                },
+                {
+                  label: 'Outside RH', data: hData,
+                  borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.10)',
+                  borderWidth: 2.2, pointRadius: 0, tension: 0.3, spanGaps: true, order: 2,
+                },
+              ],
+            },
+            plugins: [fireCrossoverPlugin],
+            options: {
+              responsive: true, maintainAspectRatio: false, animation: false,
+              interaction: { mode: 'index', intersect: false },
+              onClick: (_, els) => {
+                if (!els.length) return;
+                const idx = els[0].index;
+                promoteFireAndRun(() => jumpToIndex(idx, true));
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const v = ctx.parsed?.y;
+                      if (v == null || !Number.isFinite(v)) return null;
+                      return ctx.datasetIndex === 0
+                        ? `Temp: ${v.toFixed(1)}°C`
+                        : `RH: ${Math.round(v)}%`;
+                    },
+                    afterBody: (items) => {
+                      if (items.length < 2) return '';
+                      const t = items[0].parsed?.y, h = items[1].parsed?.y;
+                      if (t == null || h == null) return '';
+                      const diff = +(t - h).toFixed(1);
+                      if (t >= 30 && h <= 30) return `🚨 30/30 HOT & DRY (+${diff})`;
+                      if (diff > 0) return `🔥 CROSSOVER (+${diff})`;
+                      return `Margin: ${diff}`;
+                    },
+                  },
+                },
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: fTick, maxTicksLimit: 6, maxRotation: 0, font: { size: 10 } } },
+                y: {
+                  position: 'right', min: 0, max: 100,
+                  grid: { color: fGrid },
+                  ticks: { color: fTick, stepSize: 20, font: { size: 10 }, callback: v => `${v}` },
+                  title: { display: true, text: '°C / %', color: fTick, font: { size: 10 } },
+                },
+              },
+            },
+          });
+        }
+
+        const promoteFireAndRun = async (fn) => {
+          const targetRange = s.rangeId;
+          closeFireModal();
+          if (targetRange && targetRange !== engine.rangeId) {
+            await loadRangeAndSync(targetRange).catch(() => {});
+          }
+          fn();
+        };
+
+        document.getElementById('closeFireBtn').onclick = closeFireModal;
+        document.querySelectorAll('#fireRangeSeg button').forEach(btn => {
+          btn.onclick = async () => {
+            const rid = btn.dataset.frid;
+            if (!rid || rid === s.rangeId) return;
+            fireLoading = true;
+            renderFireModal(`Loading ${rid} fire weather...`);
+            try {
+              const nextState = await loadFirePreview(rid);
+              if (nextState && fireModal.classList.contains('open')) fireModalState = nextState;
+            } catch {} finally {
+              fireLoading = false;
+              if (fireModal.classList.contains('open')) renderFireModal();
+            }
+          };
+        });
+        const peakBtn = document.getElementById('visitFirePeakBtn');
+        if (peakBtn && peak) {
+          peakBtn.onclick = () => promoteFireAndRun(() => jumpToIndex(peak.idx, true));
+        }
       }
 
       function renderSnapshot() {

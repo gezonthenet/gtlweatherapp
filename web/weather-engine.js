@@ -94,6 +94,231 @@
     return +((b * alpha) / (a - alpha)).toFixed(1);
   }
 
+  /**
+   * Noble et al. (1980) / McArthur Australian eucalypt fine dead fuel moisture content (%).
+   * Below 7% indicates rapid spread & high spotting; below 5% is extreme fire behaviour.
+   */
+  function calcFineFuelMoisture(tempC, rhPct) {
+    if (tempC === null || rhPct === null || !Number.isFinite(tempC) || !Number.isFinite(rhPct)) return null;
+    const t = Math.max(1, tempC);
+    const rh = Math.max(1, Math.min(100, rhPct));
+    const m = 5.658 + 0.04651 * rh + 0.0003151 * (rh * rh * rh) / t - 0.1854 * Math.pow(t, 0.77);
+    return +Math.max(2, Math.min(35, m)).toFixed(1);
+  }
+
+  /** Vapour Pressure Deficit (kPa) — atmospheric drying power on fine fuels. */
+  function calcVPD(tempC, rhPct) {
+    if (tempC === null || rhPct === null || !Number.isFinite(tempC) || !Number.isFinite(rhPct)) return null;
+    const es = 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+    const vpd = es * (1 - Math.max(0, Math.min(100, rhPct)) / 100);
+    return +Math.max(0, vpd).toFixed(2);
+  }
+
+  function formatDurationSec(sec) {
+    const mins = Math.round(Math.max(0, sec) / 60);
+    if (mins <= 0) return '0m';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h === 0) return `${m}m`;
+    return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  }
+
+  function angleDiffDeg(a, b) {
+    if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) return null;
+    const d = Math.abs(((a - b) % 360 + 540) % 360 - 180);
+    return Math.round(d);
+  }
+
+  /**
+   * Firefighter Fire-Weather Analytics (Crossover T > RH, 30-30-30 rule,
+   * McArthur fine fuel moisture, VPD, dew point spread, and wind-shift watch).
+   */
+  function analyzeFireWeather(state) {
+    if (!state) return null;
+    const out = state.zones?.find(z => z.id === 'outdoor') || state.zones?.[0] || {};
+    const inst = state.instruments || {};
+    const liveTemp = out.temp ?? null;
+    const liveRh = out.humidity ?? null;
+    const liveDew = out.dewPoint ?? calcDewPoint(liveTemp, liveRh);
+    const liveWind = inst.wind?.speed ?? null;
+    const liveGust = inst.wind?.gust ?? null;
+    const liveDir = inst.wind?.dir ?? null;
+    const liveWindMax = Math.max(liveWind ?? 0, liveGust ?? 0);
+
+    const liveMargin = (liveTemp !== null && liveRh !== null) ? +(liveTemp - liveRh).toFixed(1) : null;
+    const liveCrossover = liveMargin !== null && liveMargin > 0;
+    const liveHotDry30 = liveTemp !== null && liveRh !== null && liveTemp >= 30 && liveRh <= 30;
+    const liveRule303030 = liveHotDry30 && liveWindMax >= 30;
+    const liveFdfm = calcFineFuelMoisture(liveTemp, liveRh);
+    const liveVpd = calcVPD(liveTemp, liveRh);
+    const liveDewSpread = (liveTemp !== null && liveDew !== null) ? +(liveTemp - liveDew).toFixed(1) : null;
+
+    const ts = state.timestamps || [];
+    const tVals = state.series?.zones?.outdoor?.temp || [];
+    const hVals = state.series?.zones?.outdoor?.humidity || [];
+    const wVals = state.series?.windSpeed?.values || [];
+    const gVals = state.series?.windGust?.values || [];
+    const dVals = state.series?.windDir?.values || [];
+
+    // Estimate typical sample step for clean duration accumulation
+    let defaultStep = 300;
+    if (ts.length >= 2) {
+      const diffs = [];
+      for (let i = 1; i < Math.min(ts.length, 40); i++) {
+        const dt = ts[i] - ts[i - 1];
+        if (dt > 0) diffs.push(dt);
+      }
+      if (diffs.length) {
+        diffs.sort((a, b) => a - b);
+        defaultStep = diffs[Math.floor(diffs.length / 2)];
+      }
+    }
+    const maxStep = Math.max(defaultStep * 2.5, 3600);
+
+    let crossoverSec = 0, crossoverCur = 0, crossoverMaxStreakSec = 0;
+    let hotDry30Sec = 0, hotDry30Cur = 0, hotDry30MaxStreakSec = 0;
+    let rule303030Sec = 0;
+    let maxTemp = liveTemp, minRh = liveRh, maxGust = liveGust;
+    let minFdfm = liveFdfm, maxVpd = liveVpd;
+    let peakCrossover = null;
+    const crossoverDays = new Set();
+    const hotDry30Days = new Set();
+    const crossoverFlags = new Array(ts.length).fill(0); // 0 = normal, 1 = T>RH, 2 = T>=30 & RH<=30
+
+    for (let i = 0; i < ts.length; i++) {
+      const t = tVals[i];
+      const h = hVals[i];
+      const g = gVals[i];
+      const w = wVals[i];
+      const dt = i > 0 ? Math.min(maxStep, Math.max(60, ts[i] - ts[i - 1])) : defaultStep;
+
+      if (t !== null && (maxTemp === null || t > maxTemp)) maxTemp = t;
+      if (h !== null && (minRh === null || h < minRh)) minRh = h;
+      if (g !== null && (maxGust === null || g > maxGust)) maxGust = g;
+
+      if (t !== null && h !== null) {
+        const margin = +(t - h).toFixed(1);
+        const fdfm = calcFineFuelMoisture(t, h);
+        const vpd = calcVPD(t, h);
+        if (fdfm !== null && (minFdfm === null || fdfm < minFdfm)) minFdfm = fdfm;
+        if (vpd !== null && (maxVpd === null || vpd > maxVpd)) maxVpd = vpd;
+
+        if (!peakCrossover || margin > peakCrossover.margin) {
+          peakCrossover = { idx: i, ts: ts[i], temp: t, rh: h, margin, gust: g, dir: dVals[i] ?? null };
+        }
+
+        const isCross = t > h;
+        const is3030 = t >= 30 && h <= 30;
+        const is303030 = is3030 && Math.max(w ?? 0, g ?? 0) >= 30;
+
+        if (isCross) {
+          crossoverFlags[i] = is3030 ? 2 : 1;
+          crossoverSec += dt;
+          crossoverCur += dt;
+          if (crossoverCur > crossoverMaxStreakSec) crossoverMaxStreakSec = crossoverCur;
+          crossoverDays.add(dayKeyOf(ts[i]));
+        } else {
+          crossoverCur = 0;
+        }
+
+        if (is3030) {
+          hotDry30Sec += dt;
+          hotDry30Cur += dt;
+          if (hotDry30Cur > hotDry30MaxStreakSec) hotDry30MaxStreakSec = hotDry30Cur;
+          hotDry30Days.add(dayKeyOf(ts[i]));
+        } else {
+          hotDry30Cur = 0;
+        }
+
+        if (is303030) rule303030Sec += dt;
+      } else {
+        crossoverCur = 0;
+        hotDry30Cur = 0;
+      }
+    }
+
+    // Wind-shift watch: compare live direction vs ~1h ago
+    let windShift = null;
+    if (liveDir !== null && ts.length) {
+      const targetTs = ts[ts.length - 1] - 3600;
+      let bestIdx = -1, bestDiff = Infinity;
+      for (let i = ts.length - 1; i >= 0; i--) {
+        if (dVals[i] === null) continue;
+        const diff = Math.abs(ts[i] - targetTs);
+        if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+        if (ts[i] < targetTs - 1800) break;
+      }
+      if (bestIdx >= 0 && bestDiff <= 2700) {
+        const prevDir = dVals[bestIdx];
+        const deltaDeg = angleDiffDeg(liveDir, prevDir);
+        windShift = {
+          prevDir,
+          prevCompass: degToCompass(prevDir),
+          deltaDeg,
+          isSharp: deltaDeg !== null && deltaDeg >= 45 && liveWindMax >= 12,
+        };
+      }
+    }
+
+    const fdfmMeta = liveFdfm === null ? { label: '--', cls: 'neutral' }
+      : (liveFdfm < 5 ? { label: 'Extreme Spotting', cls: 'extreme' }
+        : (liveFdfm < 7 ? { label: 'Very Dry · Fast Spread', cls: 'high' }
+          : (liveFdfm < 10 ? { label: 'Dry Fuels', cls: 'elevated' }
+            : (liveFdfm < 14 ? { label: 'Moderate Moisture', cls: 'neutral' }
+              : { label: 'Damp Fuels', cls: 'quiet' }))));
+
+    const vpdMeta = liveVpd === null ? { label: '--', cls: 'neutral' }
+      : (liveVpd >= 4.0 ? { label: 'Extreme Drying', cls: 'extreme' }
+        : (liveVpd >= 2.5 ? { label: 'Rapid Fuel Drying', cls: 'high' }
+          : (liveVpd >= 1.5 ? { label: 'Active Drying', cls: 'elevated' }
+            : { label: 'Mild Air', cls: 'quiet' })));
+
+    let status;
+    if (liveRule303030 || (liveHotDry30 && (liveFdfm ?? 99) < 5) || (liveCrossover && (liveMargin ?? 0) >= 10)) {
+      status = { level: 'extreme', badge: '🔥 EXTREME CROSSOVER', sub: `Temp ${liveTemp}°C exceeds RH ${liveRh}% by +${liveMargin}` };
+    } else if (liveHotDry30) {
+      status = { level: 'high', badge: '🚨 30/30 HOT & DRY', sub: `Live ${liveTemp}°C with ${liveRh}% RH — rapid fine fuel drying` };
+    } else if (liveCrossover) {
+      status = { level: 'high', badge: '🔥 CROSSOVER ACTIVE', sub: `Temp (${liveTemp}°C) > RH (${liveRh}%) right now` };
+    } else if (hotDry30Sec > 0) {
+      status = { level: 'elevated', badge: '⚠️ 30/30 HIT IN WINDOW', sub: `${formatDurationSec(hotDry30Sec)} above 30°C & under 30% RH` };
+    } else if (crossoverSec > 0 || (liveFdfm !== null && liveFdfm < 7)) {
+      status = { level: 'elevated', badge: '⚡ ELEVATED DRYING', sub: crossoverSec > 0 ? `Crossover lasted ${formatDurationSec(crossoverSec)} in ${state.rangeId}` : `Fine fuel moisture at ${liveFdfm}%` };
+    } else {
+      status = { level: 'quiet', badge: '✓ LOW FIRE WEATHER', sub: liveMargin !== null ? `Temp is ${Math.abs(liveMargin)} below RH · Fuels steady` : 'Station monitoring live' };
+    }
+
+    return {
+      live: {
+        temp: liveTemp, rh: liveRh, dew: liveDew, dewSpread: liveDewSpread,
+        wind: liveWind, gust: liveGust, dir: liveDir, compass: degToCompass(liveDir),
+        margin: liveMargin, crossover: liveCrossover, hotDry30: liveHotDry30, rule303030: liveRule303030,
+        fdfm: liveFdfm, fdfmMeta, vpd: liveVpd, vpdMeta,
+        solar: inst.solar?.value ?? null,
+        press: inst.pressure?.value ?? null,
+        pressDelta3h: inst.pressure?.delta3h ?? null,
+        pressTrend: inst.pressure?.trend ?? 'Steady',
+        rainDaily: inst.rain?.daily ?? 0,
+        rainWeekly: inst.rain?.weekly ?? 0,
+      },
+      window: {
+        rangeId: state.rangeId,
+        crossoverSec,
+        crossoverMaxStreakSec,
+        crossoverDays: crossoverDays.size,
+        hotDry30Sec,
+        hotDry30MaxStreakSec,
+        hotDry30Days: hotDry30Days.size,
+        rule303030Sec,
+        maxTemp, minRh, maxGust, minFdfm, maxVpd,
+        peakCrossover,
+        crossoverFlags,
+      },
+      windShift,
+      status,
+    };
+  }
+
   function uvInfo(uvi) {
     const u = toNum(uvi);
     if (u === null) return { label: '--', color: '#94a3b8', advice: '' };
@@ -1186,6 +1411,10 @@
     degToCompass,
     calcWoodEMC,
     calcDewPoint,
+    calcFineFuelMoisture,
+    calcVPD,
+    formatDurationSec,
+    analyzeFireWeather,
     uvInfo,
     tempToColor,
     dayKeyOf,

@@ -1061,6 +1061,105 @@
         }
       };
 
+      const rainPeakPlugin = {
+        id: 'rainPeaks',
+        afterDatasetsDraw(ch) {
+          const { ctx, chartArea } = ch;
+          if (!chartArea) return;
+          const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          const halo = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.88)';
+          const isCompact = (chartArea.right - chartArea.left) < 420;
+          const fontSize = isCompact ? 9.5 : 10.5;
+          const minGapPx = isCompact ? 34 : 42;
+
+          ch.data.datasets.forEach((ds, dsIdx) => {
+            const meta = ch.getDatasetMeta(dsIdx);
+            if (!meta || meta.hidden || !meta.data?.length) return;
+            const data = ds.data || [];
+
+            if (ds.$rainPeakLabels) {
+              const maxVal = maxFinite(data);
+              if (maxVal < 1) return;
+              const threshold = Math.max(1.0, Math.min(2.5, maxVal * 0.35));
+              const candidates = [];
+              let i = 0;
+              while (i < data.length) {
+                const v = data[i];
+                if (v == null || !Number.isFinite(v) || v < threshold) { i++; continue; }
+                let j = i;
+                while (j + 1 < data.length && data[j + 1] === v) j++;
+                let leftV = 0;
+                for (let k = i - 1; k >= Math.max(0, i - 3); k--) {
+                  if (data[k] != null && Number.isFinite(data[k])) { leftV = data[k]; break; }
+                }
+                let rightV = 0;
+                for (let k = j + 1; k <= Math.min(data.length - 1, j + 3); k++) {
+                  if (data[k] != null && Number.isFinite(data[k])) { rightV = data[k]; break; }
+                }
+                if (v >= leftV && v >= rightV && (v > leftV || v > rightV || (i === 0 && j === data.length - 1))) {
+                  candidates.push({ idx: Math.floor((i + j) / 2), val: v });
+                }
+                i = j + 1;
+              }
+              candidates.sort((a, b) => b.val - a.val);
+              const chosen = [];
+              for (const cand of candidates) {
+                const pt = meta.data[cand.idx];
+                if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+                if (chosen.some(p => Math.abs(p.x - pt.x) < minGapPx)) continue;
+                chosen.push({ x: pt.x, y: pt.y, val: cand.val });
+                if (chosen.length >= 8) break;
+              }
+              if (chosen.length) {
+                ctx.save();
+                ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = halo;
+                ctx.fillStyle = isLight ? '#1d4ed8' : '#7dd3fc';
+                for (const p of chosen) {
+                  const text = p.val >= 10 ? p.val.toFixed(1).replace(/\.0$/, '') : p.val.toFixed(1);
+                  const tx = Math.max(chartArea.left + 16, Math.min(chartArea.right - 16, p.x));
+                  const ty = Math.max(chartArea.top + fontSize + 2, Math.min(chartArea.bottom - 4, p.y - 4));
+                  ctx.strokeText(text, tx, ty);
+                  ctx.fillText(text, tx, ty);
+                }
+                ctx.restore();
+              }
+            }
+
+            if (ds.$rainDailyLabel) {
+              const maxVal = maxFinite(data);
+              if (maxVal < 0.5) return;
+              let lastPeakIdx = -1;
+              for (let i = data.length - 1; i >= 0; i--) {
+                const v = data[i];
+                if (v != null && Number.isFinite(v) && v >= maxVal - 0.05) { lastPeakIdx = i; break; }
+              }
+              const pt = lastPeakIdx >= 0 ? meta.data[lastPeakIdx] : null;
+              if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+                ctx.save();
+                ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'bottom';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = halo;
+                ctx.fillStyle = isLight ? '#1e40af' : '#93c5fd';
+                const label = `${maxVal.toFixed(1)}mm`;
+                const tx = Math.max(chartArea.left + 44, Math.min(chartArea.right - 4, pt.x));
+                const ty = Math.max(chartArea.top + fontSize + 2, Math.min(chartArea.bottom - 4, pt.y - 4));
+                ctx.strokeText(label, tx, ty);
+                ctx.fillText(label, tx, ty);
+                ctx.restore();
+              }
+            }
+          });
+        }
+      };
+
       function syncRangeButtons(id, loading = false) {
         dom.rangeSeg.querySelectorAll('button').forEach(x => {
           const isAct = x.dataset.rid === id;
@@ -2290,20 +2389,25 @@
         const tickColor = isLight ? '#5a606c' : '#8494b0';
         const labels = s.timestamps.map(ts => W.formatShortTime(ts, s.rangeId));
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0, dailyTotals: [] };
+        const rainRateVals = s.series.rainRate?.values || [];
         const rainStepVals = s.series.rainStep?.values || [];
         const rainDailyVals = s.series.rainDaily?.values || [];
+        const maxRainRate = maxFinite(rainRateVals);
         const maxRainDaily = maxFinite(rainDailyVals);
         const maxRainStep = maxFinite(rainStepVals);
+        const hasRainRate = maxRainRate > 0;
         const overlayRain = maxRainDaily > 0 ? rainDailyVals : rainStepVals;
         const maxOverlayRain = maxRainDaily > 0 ? maxRainDaily : maxRainStep;
-        const rainScaleMax = Math.max(5, Math.ceil((maxOverlayRain * 1.35) / 5) * 5);
+        const hasAnyRain = hasRainRate || maxOverlayRain > 0;
+        const rainScaleMax = Math.max(10, Math.ceil((Math.max(maxRainRate, maxOverlayRain) * 1.08) / 5) * 5);
         const solarVals = s.series.solar?.values || [];
         const maxSolar = maxFinite(solarVals);
         const solarScaleMax = Math.max(1200, Math.round(maxSolar * 1.85));
         const solarFill = isLight ? 'rgba(250, 204, 21, 0.42)' : 'rgba(250, 204, 21, 0.28)';
         const solarStroke = isLight ? 'rgba(234, 179, 8, 0.78)' : 'rgba(250, 204, 21, 0.65)';
-        const rainFill = isLight ? 'rgba(14, 165, 233, 0.34)' : 'rgba(56, 189, 248, 0.26)';
-        const rainStroke = isLight ? 'rgba(2, 132, 199, 0.88)' : 'rgba(56, 189, 248, 0.85)';
+        const rainRateFill = isLight ? 'rgba(59, 130, 246, 0.52)' : 'rgba(56, 189, 248, 0.38)';
+        const rainRateStroke = isLight ? 'rgba(37, 99, 235, 0.92)' : 'rgba(56, 189, 248, 0.92)';
+        const rainDailyStroke = isLight ? 'rgba(29, 78, 216, 0.85)' : 'rgba(96, 165, 250, 0.9)';
 
         const getTempAxisBounds = zoneList => {
           let lo = Infinity, hi = -Infinity;
@@ -2346,22 +2450,59 @@
           const mDatasets = mZones.map(z => ({
             type: 'line',
             label: z.short, data: s.series.zones[z.id].temp, borderColor: z.color,
-            borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.5 : 1.6, pointRadius: 0, tension: 0.35, spanGaps: true, order: 1
+            borderWidth: z.id === focusRoom || z.id === 'outdoor' ? 2.5 : 1.6, pointRadius: 0, tension: 0.35, spanGaps: true, order: 1, $unit: '°C'
           }));
-          if (maxOverlayRain > 0) {
+          if (hasRainRate) {
+            mDatasets.push({
+              type: 'line',
+              label: 'Rate',
+              data: rainRateVals,
+              borderColor: rainRateStroke,
+              backgroundColor: rainRateFill,
+              fill: true,
+              borderWidth: 1.5,
+              pointRadius: 0,
+              tension: 0.25,
+              spanGaps: true,
+              yAxisID: 'yRain',
+              order: 11,
+              $unit: ' mm/h',
+              $rainPeakLabels: true,
+            });
+            if (maxRainDaily > 0) {
+              mDatasets.push({
+                type: 'line',
+                label: 'Rain',
+                data: rainDailyVals,
+                borderColor: rainDailyStroke,
+                backgroundColor: 'transparent',
+                fill: false,
+                borderWidth: 1.5,
+                pointRadius: 0,
+                tension: 0.25,
+                spanGaps: true,
+                yAxisID: 'yRain',
+                order: 9,
+                $unit: ' mm',
+                $rainDailyLabel: true,
+              });
+            }
+          } else if (maxOverlayRain > 0) {
             mDatasets.push({
               type: 'line',
               label: 'Rain',
               data: overlayRain,
-              borderColor: rainStroke,
-              backgroundColor: rainFill,
+              borderColor: rainRateStroke,
+              backgroundColor: rainRateFill,
               fill: true,
-              borderWidth: 1.8,
+              borderWidth: 1.6,
               pointRadius: 0,
               tension: 0.2,
               spanGaps: true,
               yAxisID: 'yRain',
               order: 11,
+              $unit: ' mm',
+              $rainDailyLabel: maxRainDaily > 0,
             });
           }
           if (maxSolar > 0) {
@@ -2378,19 +2519,33 @@
               spanGaps: true,
               yAxisID: 'ySolar',
               order: 12,
+              $unit: ' W/m²',
             });
           }
           mobChart = new Chart(mEl, {
             type: 'line',
             data: { labels, datasets: mDatasets },
-            plugins: [playheadPlugin],
+            plugins: [playheadPlugin, rainPeakPlugin],
             options: {
               responsive: true, maintainAspectRatio: false, animation: false,
               interaction: { mode: 'index', intersect: false },
               onClick: (_, els) => {
                 if (els.length) jumpToIndex(els[0].index, false);
               },
-              plugins: { legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 10 } } } },
+              plugins: {
+                legend: { display: true, position: 'bottom', labels: { color: tickColor, boxWidth: 8, padding: 5, font: { family: 'JetBrains Mono', size: 10 } } },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const v = ctx.parsed?.y;
+                      if (v == null || !Number.isFinite(v)) return null;
+                      const u = ctx.dataset.$unit || '';
+                      const num = u === ' W/m²' ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
+                      return `${ctx.dataset.label}: ${num}${u}`;
+                    }
+                  }
+                }
+              },
               scales: {
                 x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 10.5 } } },
                 y: {
@@ -2400,11 +2555,11 @@
                   grid: { color: gridColor },
                   ticks: { color: tickColor, stepSize: mTempAxis.step, font: { size: 10.5 }, callback: v => `${v}°` }
                 },
-                ...(maxOverlayRain > 0 ? {
+                ...(hasAnyRain ? {
                   yRain: {
                     position: 'left', min: 0, max: rainScaleMax,
                     grid: { display: false },
-                    ticks: { color: '#0284c7', maxTicksLimit: 4, font: { size: 9.5 }, callback: v => `${v}mm` }
+                    ticks: { color: '#0284c7', maxTicksLimit: 5, font: { size: 9.5 }, callback: v => `${v}mm` }
                   }
                 } : {}),
                 ...(maxSolar > 0 ? {
@@ -2521,37 +2676,60 @@
             };
           }
 
-          if (hasRain && (isRainSolo || maxOverlayRain > 0)) {
+          if (hasRain && (isRainSolo || hasAnyRain)) {
             titleParts.push(`Rain (${rs.windowTotal.toFixed(1)}mm)`);
             if (isRainSolo) {
               datasets.push(
                 {
-                  type: 'bar', label: 'Rain Rate', data: s.series.rainRate.values,
-                  backgroundColor: 'rgba(14,165,233,0.55)', borderColor: '#0284c7', borderWidth: 1,
-                  borderRadius: 3, yAxisID: 'yRainRate', order: 6, $unit: ' mm/h'
+                  type: 'line', label: 'Rain Rate', data: rainRateVals,
+                  backgroundColor: rainRateFill, borderColor: rainRateStroke, fill: true,
+                  borderWidth: 1.6, pointRadius: 0, tension: 0.25, spanGaps: true,
+                  yAxisID: 'yRainRate', order: 6, $unit: ' mm/h', $rainPeakLabels: true
                 },
                 {
-                  type: 'line', label: 'Daily Total', data: s.series.rainDaily.values,
-                  borderColor: '#0284c7', backgroundColor: 'rgba(14,165,233,0.18)', fill: true,
-                  borderWidth: 2.2, pointRadius: 0, tension: 0.25, yAxisID: 'yRain', order: 5, $unit: ' mm'
+                  type: 'line', label: 'Daily Total', data: rainDailyVals,
+                  borderColor: rainDailyStroke, backgroundColor: 'transparent', fill: false,
+                  borderWidth: 2.2, pointRadius: 0, tension: 0.25, spanGaps: true,
+                  yAxisID: 'yRain', order: 5, $unit: ' mm', $rainDailyLabel: true
                 }
               );
               scales.yRain = {
-                position: 'right', beginAtZero: true, grid: claimGrid(),
+                position: 'right', min: 0, suggestedMax: 10, grid: claimGrid(),
                 ticks: { color: '#0284c7', callback: v => `${v}mm` },
                 title: { display: true, text: 'Total mm', color: '#0284c7' }
               };
               scales.yRainRate = {
-                position: 'left', beginAtZero: true, grid: claimGrid(),
+                position: 'left', min: 0, suggestedMax: 10, grid: claimGrid(),
                 ticks: { color: '#0284c7' },
                 title: { display: true, text: 'mm/h', color: '#0284c7' }
+              };
+            } else if (hasRainRate) {
+              datasets.push({
+                type: 'line', label: 'Rain Rate', data: rainRateVals,
+                borderColor: rainRateStroke, backgroundColor: rainRateFill, fill: true,
+                borderWidth: 1.6, pointRadius: 0, tension: 0.25, spanGaps: true,
+                yAxisID: 'yRain', order: 11, $unit: ' mm/h', $rainPeakLabels: true
+              });
+              if (maxRainDaily > 0) {
+                datasets.push({
+                  type: 'line', label: 'Daily Rain', data: rainDailyVals,
+                  borderColor: rainDailyStroke, backgroundColor: 'transparent', fill: false,
+                  borderWidth: 1.7, pointRadius: 0, tension: 0.25, spanGaps: true,
+                  yAxisID: 'yRain', order: 9, $unit: ' mm', $rainDailyLabel: true
+                });
+              }
+              scales.yRain = {
+                position: 'left', min: 0, max: rainScaleMax,
+                grid: claimGrid(),
+                ticks: { color: '#0284c7', maxTicksLimit: 6 },
+                title: { display: true, text: 'Rain mm · mm/h', color: '#0284c7' }
               };
             } else {
               datasets.push({
                 type: 'line', label: 'Rain', data: overlayRain,
-                borderColor: rainStroke, backgroundColor: rainFill, fill: true,
+                borderColor: rainRateStroke, backgroundColor: rainRateFill, fill: true,
                 borderWidth: 1.8, pointRadius: 0, tension: 0.2, spanGaps: true,
-                yAxisID: 'yRain', order: 11, $unit: ' mm'
+                yAxisID: 'yRain', order: 11, $unit: ' mm', $rainDailyLabel: maxRainDaily > 0
               });
               scales.yRain = {
                 position: 'left', min: 0, max: rainScaleMax,
@@ -2649,7 +2827,7 @@
         chart = new Chart(el, {
           type: 'line',
           data: { labels: chartLabels, datasets },
-          plugins: [playheadPlugin],
+          plugins: [playheadPlugin, rainPeakPlugin],
           options: {
             responsive: true, maintainAspectRatio: false, animation: false,
             interaction: { mode: 'index', intersect: false },

@@ -879,7 +879,7 @@
     <div class="fire-sheet" id="fireSheet"></div>
   </div>
 
-  <script src="weather-engine.js?v=20261222d"></script>
+  <script src="weather-engine.js?v=20261223a"></script>
   <script>
     const W = window.GTLWeather;
     const STORAGE_KEY = 'gtlweather_access_key';
@@ -2292,17 +2292,18 @@
         const rs = s.rainSummary || { windowTotal: 0, rainyDays: 0, dailyTotals: [] };
         const rainStepVals = s.series.rainStep?.values || [];
         const rainDailyVals = s.series.rainDaily?.values || [];
-        const maxRainStep = maxFinite(rainStepVals);
         const maxRainDaily = maxFinite(rainDailyVals);
-        const overlayRain = maxRainStep > 0 ? rainStepVals : rainDailyVals;
-        const maxOverlayRain = Math.max(maxRainStep, maxRainDaily);
+        const maxRainStep = maxFinite(rainStepVals);
+        const overlayRain = maxRainDaily > 0 ? rainDailyVals : rainStepVals;
+        const maxOverlayRain = maxRainDaily > 0 ? maxRainDaily : maxRainStep;
+        const rainScaleMax = Math.max(5, Math.ceil((maxOverlayRain * 1.35) / 5) * 5);
         const solarVals = s.series.solar?.values || [];
         const maxSolar = maxFinite(solarVals);
-        const solarScaleMax = Math.max(3600, maxSolar * 3.4);
+        const solarScaleMax = Math.max(1200, Math.round(maxSolar * 1.85));
         const solarFill = isLight ? 'rgba(250, 204, 21, 0.42)' : 'rgba(250, 204, 21, 0.28)';
         const solarStroke = isLight ? 'rgba(234, 179, 8, 0.78)' : 'rgba(250, 204, 21, 0.65)';
-        const rainFill = isLight ? 'rgba(14, 165, 233, 0.36)' : 'rgba(56, 189, 248, 0.28)';
-        const rainStroke = isLight ? 'rgba(2, 132, 199, 0.85)' : 'rgba(56, 189, 248, 0.82)';
+        const rainFill = isLight ? 'rgba(14, 165, 233, 0.34)' : 'rgba(56, 189, 248, 0.26)';
+        const rainStroke = isLight ? 'rgba(2, 132, 199, 0.88)' : 'rgba(56, 189, 248, 0.85)';
 
         const getTempAxisBounds = zoneList => {
           let lo = Infinity, hi = -Infinity;
@@ -2355,9 +2356,9 @@
               borderColor: rainStroke,
               backgroundColor: rainFill,
               fill: true,
-              borderWidth: 1.5,
+              borderWidth: 1.8,
               pointRadius: 0,
-              tension: 0.25,
+              tension: 0.2,
               spanGaps: true,
               yAxisID: 'yRain',
               order: 11,
@@ -2401,9 +2402,9 @@
                 },
                 ...(maxOverlayRain > 0 ? {
                   yRain: {
-                    position: 'left', beginAtZero: true, suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
+                    position: 'left', min: 0, max: rainScaleMax,
                     grid: { display: false },
-                    ticks: { color: '#0284c7', maxTicksLimit: 3, font: { size: 9.5 }, callback: v => `${v}mm` }
+                    ticks: { color: '#0284c7', maxTicksLimit: 4, font: { size: 9.5 }, callback: v => `${v}mm` }
                   }
                 } : {}),
                 ...(maxSolar > 0 ? {
@@ -2549,12 +2550,11 @@
               datasets.push({
                 type: 'line', label: 'Rain', data: overlayRain,
                 borderColor: rainStroke, backgroundColor: rainFill, fill: true,
-                borderWidth: 1.6, pointRadius: 0, tension: 0.25, spanGaps: true,
+                borderWidth: 1.8, pointRadius: 0, tension: 0.2, spanGaps: true,
                 yAxisID: 'yRain', order: 11, $unit: ' mm'
               });
               scales.yRain = {
-                position: 'left', beginAtZero: true,
-                suggestedMax: Math.max(1.5, maxOverlayRain * 1.45),
+                position: 'left', min: 0, max: rainScaleMax,
                 grid: claimGrid(),
                 ticks: { color: '#0284c7', maxTicksLimit: 5, callback: v => `${v}mm` },
                 title: { display: true, text: 'Rain mm', color: '#0284c7' }

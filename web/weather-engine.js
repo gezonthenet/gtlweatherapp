@@ -887,9 +887,17 @@
           if (prevVal === null) {
             rainStepVals[i] = (activeRangeId === '6h' || activeRangeId === '24h') ? 0 : v;
           } else if (dk !== prevDay) {
-            rainStepVals[i] = v;
+            // If station daily counter hasn't reset at local midnight yet, take only the incremental delta
+            if (prevVal > 0 && v >= prevVal && (v - prevVal) <= 25) {
+              rainStepVals[i] = +(v - prevVal).toFixed(2);
+            } else {
+              rainStepVals[i] = v <= 25 ? v : 0;
+            }
+          } else if (v >= prevVal) {
+            rainStepVals[i] = +(v - prevVal).toFixed(2);
           } else {
-            rainStepVals[i] = v >= prevVal ? +(v - prevVal).toFixed(2) : v;
+            // Same-day drop: ignore small jitter/recalibration dips; only accept a genuine reset to near-zero
+            rainStepVals[i] = (v < prevVal * 0.5 && v <= 20) ? v : 0;
           }
           prevDay = dk;
           prevVal = v;
